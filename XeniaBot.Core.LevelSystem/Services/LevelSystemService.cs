@@ -14,6 +14,7 @@ using XeniaBot.MongoData.Models;
 using XeniaBot.MongoData.Repositories;
 using XeniaBot.Shared;
 using XeniaBot.Shared.Helpers;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.LevelSystem.Services;
 
@@ -27,6 +28,7 @@ public class LevelSystemService : BaseService
     private readonly LevelMemberRepository _memberConfig;
     private readonly LevelSystemConfigRepository _config;
     private readonly ConfigData _configData;
+    private readonly ErrorReportService _err;
     public LevelSystemService(IServiceProvider services)
         : base(services)
     {
@@ -34,6 +36,7 @@ public class LevelSystemService : BaseService
         _config = services.GetRequiredService<LevelSystemConfigRepository>();
         _memberConfig = services.GetRequiredService<LevelMemberRepository>();
         _configData = services.GetRequiredService<ConfigData>();
+        _err = services.GetRequiredService<ErrorReportService>();
         _random = new Random();
         _client.MessageReceived += _client_MessageReceived;
         _client.UserJoined += ClientOnUserJoined;
@@ -176,9 +179,10 @@ public class LevelSystemService : BaseService
             catch (Exception ex)
             {
                 _log.Error(ex, $"Failed to grant Role {item.RoleId} to member {model.UserId} in guild {model.GuildId}");
-                await DiscordHelper.ReportError(
-                    ex,
-                    $"Failed to grant Role {item.RoleId} to member {model.UserId} in guild {model.GuildId}");
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes($"Failed to grant Role {item.RoleId} to member {model.UserId} in guild {model.GuildId}"));
             }
         }
     }
@@ -261,7 +265,11 @@ public class LevelSystemService : BaseService
             }
             catch (Exception e)
             {
-                await DiscordHelper.ReportError(e, context);
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(e)
+                        .WithNotes($"Failed to level up user {message.Author.Id} in Guild {context.Guild.Id}")
+                        .WithContext(context));
             }
         }
     }

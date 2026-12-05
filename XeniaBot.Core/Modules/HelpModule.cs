@@ -2,17 +2,18 @@
 using System.Threading.Tasks;
 using XeniaBot.Core.Helpers;
 using XeniaBot.Shared;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Modules;
 
 [Group("help", "Usage help for commands and modules")]
-public class HelpModule : InteractionModuleBase
+public class HelpModule(XeniaEmbedFactory embedFactory) : InteractionModuleBase
 {
     [SlashCommand("remind", "Usage for the reminder command")]
     [RegisterDBLCommand]
     public async Task Remind()
     {
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = embedFactory.CreateEmbed()
             .WithTitle("Help - Reminders")
             .WithDescription(string.Join("\n\n",
                 "To use the reminder system, you can call it with the `/remind` command.",
@@ -26,7 +27,7 @@ public class HelpModule : InteractionModuleBase
     [RegisterDBLCommand]
     public async Task BanSync()
     {
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = embedFactory.CreateEmbed()
             .WithTitle("Help - BanSync")
             .WithDescription(string.Join("\n\n",
                 "> **Developer Note:**\n> Yes, we're aware that the name \"BanSync\" is a bit confusing when you find out that Xenia *doesn't* automatically ban people. " +

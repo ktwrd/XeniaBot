@@ -36,6 +36,7 @@ public class ServerLogBotService : BaseService
     private readonly ServerLogService _serverLogService;
     private readonly DiscordAuditLogService _auditLogService;
     private readonly ServerLogEventHandler _handler;
+    private readonly XeniaEmbedFactory _embedFactory;
     private readonly IDbContextFactory<XeniaDbContext> _dbContextFactory;
     public ServerLogBotService(IServiceProvider services)
         : base(services)
@@ -47,6 +48,7 @@ public class ServerLogBotService : BaseService
         _serverLogService = services.GetRequiredService<ServerLogService>();
         _auditLogService = services.GetRequiredService<DiscordAuditLogService>();
         _handler = services.GetRequiredService<ServerLogEventHandler>();
+        _embedFactory = services.GetRequiredService<XeniaEmbedFactory>();
         _dbContextFactory = services.GetRequiredService<IDbContextFactory<XeniaDbContext>>();
 
         var details = services.GetRequiredService<ProgramDetails>();
@@ -635,7 +637,7 @@ public class ServerLogBotService : BaseService
             {
                 author = ExceptionHelper.RetryOnTimedOut(() => _discord.GetUser(authorId));
             }
-            var embed = DiscordHelper.BaseEmbed()
+            var embed = _embedFactory.CreateEmbed()
                 .WithTitle("Message Deleted")
                 .WithDescription($"Deleted in <#{c.Id}> at <t:{timestamp}:F>" + (author == null ? "" : $" from <@{author.Id}> (`{author.Username}`)"))
                 .WithFooter("Message ID: " + m.Id)
@@ -698,7 +700,7 @@ public class ServerLogBotService : BaseService
 
             var diffContent = string.Join("\n", SGeneralHelper.GenerateDifference(previousContent, currentContent));
             var username = author.FormatUsername().Replace('`', '\'').PadRight(1, ' ');
-            var embed = DiscordHelper.BaseEmbed()
+            var embed = _embedFactory.CreateEmbed()
                 .WithTitle("Message Edited")
                 .WithDescription(string.Join("\n",
                     $"User {author.Mention} (`{username}`, {current.AuthorId}) edited message <t:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:R>"))

@@ -8,8 +8,10 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using JetBrains.Annotations;
+using Microsoft.Extensions.DependencyInjection;
 using XeniaBot.Core.Helpers;
 using XeniaBot.Shared;
+using XeniaBot.Shared.Services;
 using NVImage = NetVips.Image;
 
 namespace XeniaBot.Core.Modules;
@@ -17,6 +19,13 @@ namespace XeniaBot.Core.Modules;
 public partial class MediaManipulationModule : InteractionModuleBase
 {
     private static readonly Logger Log = LogManager.GetLogger("Xenia.Interaction." + nameof(MediaManipulationModule));
+
+    private readonly ErrorReportService _err;
+    public MediaManipulationModule(IServiceProvider services) : base()
+    {
+        _err = services.GetRequiredService<ErrorReportService>();
+    }
+    
     private static byte[] CompressInputImage(byte[] inputImage)
     {
         using var stream = new MemoryStream(inputImage);
@@ -54,9 +63,10 @@ public partial class MediaManipulationModule : InteractionModuleBase
         
         return resultStream.ToArray();
     }
-    [SlashCommand("caption", "Add a caption to a piece of media")]
-    [RegisterDBLCommand]
+    
     [UsedImplicitly]
+    [RegisterDBLCommand]
+    [SlashCommand("caption", "Add a caption to a piece of media")]
     public async Task Caption(string caption,
         IAttachment attachment,
         [Summary(description: "Export as a GIF")]
@@ -178,7 +188,10 @@ public partial class MediaManipulationModule : InteractionModuleBase
                 .AddField("Error Message", ex.Message[..Math.Min(1000, ex.Message.Length)])
                 .WithColor(Color.Red);
             await FollowupAsync(embed: embed.Build());
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
         }
     }
 
@@ -311,9 +324,9 @@ public partial class MediaManipulationModule : InteractionModuleBase
         return final;
     }
 
-    [SlashCommand("speechbubble", "Add a speech bubble to an image or a gif.")]
-    [RegisterDBLCommand]
     [UsedImplicitly]
+    [RegisterDBLCommand]
+    [SlashCommand("speechbubble", "Add a speech bubble to an image or a gif.")]
     public async Task SpeechBubble(IAttachment attachment,
         [Summary(description: "When True, the speech bubble will be on the bottom, and when False it will be on top.")]
         bool flip = false,
@@ -389,11 +402,14 @@ public partial class MediaManipulationModule : InteractionModuleBase
         catch (Exception ex)
         {
             Log.Error(ex);
-            embed.WithDescription($"Failed to run task!")
+            embed.WithDescription("Failed to run task!")
                 .AddField("Error Message", ex.Message[..Math.Min(1000, ex.Message.Length)])
                 .WithColor(Color.Red);
             await FollowupAsync(embed: embed.Build());
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
         }
     }
 }

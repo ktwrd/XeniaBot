@@ -25,6 +25,7 @@ public class ModerationModule : InteractionModuleBase
     private readonly ConfigData _configData;
     private readonly ErrorReportService _err;
     private readonly DiscordShardedClient _client;
+    private readonly XeniaEmbedFactory _embedFactory;
 
     public ModerationModule(IServiceProvider services)
     {
@@ -33,12 +34,13 @@ public class ModerationModule : InteractionModuleBase
         _configData = services.GetRequiredService<ConfigData>();
         _err = services.GetRequiredService<ErrorReportService>();
         _client = services.GetRequiredService<DiscordShardedClient>();
+        _embedFactory = services.GetRequiredService<XeniaEmbedFactory>();
     }
 
     /// <exception cref="NonfatalException">When failed to fetch client/guild/member. This should be displayed to the user as well as the developers.</exception>
     private async Task<SocketGuildUser?> SafelyFetchUser(ulong userId)
     {
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithColor(Color.Red)
             .WithTitle("Failed to safely fetch user");
         try
@@ -66,7 +68,9 @@ public class ModerationModule : InteractionModuleBase
         {
             embed.WithDescription($"Fatal Error! This has been reported to the developers.\n```\n{e.Message}\n```");
             await ExceptionHelper.RetryOnTimedOut(async () => await Context.Interaction.RespondAsync(embed: embed.Build(), ephemeral: true));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
         }
         return null;
     }
@@ -79,7 +83,7 @@ public class ModerationModule : InteractionModuleBase
     {
         await DeferAsync();
 
-        var embed = DiscordHelper.BaseEmbed().WithTitle("Warn Member");
+        var embed = _embedFactory.CreateEmbed().WithTitle("Warn Member");
         try
         {
             var data = await _warnService.CreateWarnAsync(
@@ -102,7 +106,7 @@ public class ModerationModule : InteractionModuleBase
             if (_configData.HasDashboard)
             {
                 embed.Description +=
-                    $"\n[View on Dashboard]({Program.Core.Config.Data.DashboardUrl}/Warn/Info/{data.WarnId})";
+                    $"\n[View on Dashboard]({_configData.DashboardUrl}/Warn/Info/{data.WarnId})";
             }
 
             embed.WithColor(reachedWarnLimit ? Color.Red : Color.Blue);
@@ -120,7 +124,9 @@ public class ModerationModule : InteractionModuleBase
             }));
             embed.WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await FollowupAsync(embed: embed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
             return;
         }
     }
@@ -132,7 +138,7 @@ public class ModerationModule : InteractionModuleBase
     public async Task MemberWarns(SocketGuildUser user)
     {
         await DeferAsync();
-        var embed = DiscordHelper.BaseEmbed().WithTitle("Member Warns");
+        var embed = _embedFactory.CreateEmbed().WithTitle("Member Warns");
         try
         {
             var warnStrikeConfig = await _warnStrikeService.GetStrikeConfig(Context.Guild.Id);
@@ -194,7 +200,9 @@ public class ModerationModule : InteractionModuleBase
             }));
             embed.WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await FollowupAsync(embed: embed.Build()));
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(ex)
+                .WithContext(Context));
         }
     }
     
@@ -209,7 +217,7 @@ public class ModerationModule : InteractionModuleBase
         if (member == null)
             return;
 
-        var embed = DiscordHelper.BaseEmbed().WithTitle("Kick Member");
+        var embed = _embedFactory.CreateEmbed().WithTitle("Kick Member");
         
         try
         {
@@ -226,7 +234,9 @@ public class ModerationModule : InteractionModuleBase
             }));
             embed.WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await Context.Interaction.RespondAsync(embed: embed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
             return;
         }
 
@@ -247,7 +257,7 @@ public class ModerationModule : InteractionModuleBase
         [Summary(description: "How many days of messages should be deleted when this member is banned")]
         int pruneDays=0)
     {
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithTitle("Ban Member");
         if (pruneDays < 0)
         {
@@ -271,7 +281,9 @@ public class ModerationModule : InteractionModuleBase
             }));
             embed.WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await Context.Interaction.RespondAsync(embed: embed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
             return;
         }
 
@@ -314,18 +326,20 @@ public class ModerationModule : InteractionModuleBase
         }
         catch (Exception e)
         {
-            var errEmbed = DiscordHelper.BaseEmbed()
+            var errEmbed = _embedFactory.CreateEmbed()
                 .WithTitle("Failed to fetch message list")
                 .WithDescription($"```\n{e.Message}\n```")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await currentChannel.SendMessageAsync(embed: errEmbed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
             return;
         }
 
         if (messageList.Count < 1)
         {
-            var embedNone = DiscordHelper.BaseEmbed()
+            var embedNone = _embedFactory.CreateEmbed()
                 .WithTitle("No messages found")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () =>
@@ -333,7 +347,7 @@ public class ModerationModule : InteractionModuleBase
             return;
         }
 
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithTitle($"Purged {messageList.Count} messages")
             .WithDescription(string.Join("\n", new string[]
             {
@@ -349,12 +363,14 @@ public class ModerationModule : InteractionModuleBase
         }
         catch (Exception e)
         {
-            var errEmbed = DiscordHelper.BaseEmbed()
+            var errEmbed = _embedFactory.CreateEmbed()
                 .WithTitle("Failed to delete messages")
                 .WithDescription($"```\n{e.Message}\n```")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await notifyMessage.ReplyAsync(embed: errEmbed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
         }
     }
 

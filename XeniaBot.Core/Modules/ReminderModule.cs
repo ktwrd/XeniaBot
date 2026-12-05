@@ -3,16 +3,29 @@ using Discord.Interactions;
 using JetBrains.Annotations;
 using System;
 using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
 using XeniaBot.Core.Helpers;
 using XeniaBot.Logic.Services;
 using XeniaBot.MongoData.Models;
 using XeniaBot.Shared;
 using XeniaBot.Shared.Helpers;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Modules;
 
 public class ReminderModule : InteractionModuleBase
 {
+    private readonly ErrorReportService _err;
+    private readonly ReminderService _reminderService;
+    private readonly XeniaEmbedFactory _embedFactory;
+
+    public ReminderModule(IServiceProvider services)
+    {
+        _err = services.GetRequiredService<ErrorReportService>();
+        _reminderService = services.GetRequiredService<ReminderService>();
+        _embedFactory = services.GetRequiredService<XeniaEmbedFactory>();
+    }
+    
     [SlashCommand("remind", "Create a reminder")]
     [RegisterDBLCommand]
     [UsedImplicitly]
@@ -34,13 +47,15 @@ public class ReminderModule : InteractionModuleBase
                 .WithDescription($"Failed to parse `when` parameter.\n```\n{msg}\n```")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await RespondAsync(embed: embedErr.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(e)
+                    .WithContext(Context));
             return;
         }
         var timestamp = DateTimeOffset.UtcNow.Add(timeSpan).ToUnixTimeSeconds();
         try
         {
-            var controller = Program.Core.GetRequiredService<ReminderService>();
             var currentTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var diff = timestamp - currentTimestamp;
             if (diff < 1)
@@ -62,7 +77,7 @@ public class ReminderModule : InteractionModuleBase
                 return;
             }
 
-            await controller.CreateReminderTask(
+            await _reminderService.CreateReminderTask(
                 timestamp,
                 Context.User.Id,
                 Context.Channel.Id,
@@ -79,11 +94,14 @@ public class ReminderModule : InteractionModuleBase
                 .WithDescription($"Failed to create reminder.\n`{msg}`")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await RespondAsync(embed: embedErr.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(e)
+                    .WithContext(Context));
             return;
         }
 
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithTitle("Reminder Created")
             .WithDescription($"Reminder will be sent <t:{timestamp}:R>")
             .AddField("Notes", $"```\n{note}\n```")

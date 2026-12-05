@@ -8,20 +8,6 @@ namespace XeniaBot.Core.Helpers;
 
 public static class DiscordHelper
 {
-    [Obsolete("References CoreContext.Instance")]
-    public static EmbedBuilder BaseEmbed(EmbedBuilder? embed=null)
-    {
-        embed ??= new EmbedBuilder();
-        var core = CoreContext.Instance;
-        var client = core.GetRequiredService<DiscordShardedClient>();
-        var icon = ExceptionHelper.RetryOnTimedOut(() => client.CurrentUser.GetAvatarUrl());
-
-        return embed
-            .WithTimestamp(DateTimeOffset.UtcNow)
-            .WithFooter(new EmbedFooterBuilder()
-                .WithText($"Xenia v{core.Details.Version}")
-                .WithIconUrl(icon));
-    }
     public static async Task DeleteMessage(DiscordSocketClient client, SocketMessage arg)
     {
         if (arg is not SocketUserMessage message)
@@ -98,76 +84,5 @@ public static class DiscordHelper
     {
         return await HasGuildPermission(context, [permission], sendReply);
     }
-    #endregion
-
-    #region Error Reporting
-    [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
-    public static async Task ReportError(HttpResponseMessage response, ICommandContext commandContext)
-    {
-        await ReportError(response,
-            commandContext.User,
-            commandContext.Guild,
-            commandContext.Channel,
-            commandContext.Message);
-    }
-    [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
-    public static async Task ReportError(HttpResponseMessage response, IInteractionContext context)
-    {
-        await ReportError(response,
-            context.User,
-            context.Guild,
-            context.Channel,
-            null);
-    }
-    [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
-    public static async Task ReportError(HttpResponseMessage response, IUser user, IGuild guild, IChannel channel, IMessage? message)
-    {
-        var cont = CoreContext.Instance.GetRequiredService<ErrorReportService>();
-        await cont.ReportHTTPError(response, user, guild, channel, message);
-    }
-    [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
-    public static async Task ReportError(Exception response, ICommandContext context)
-    {
-        await ReportError(response,
-            context.User,
-            context.Guild,
-            context.Channel,
-            context.Message);
-    }
-    [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
-    public static async Task ReportError(Exception response, IInteractionContext context)
-    {
-        await ReportError(response,
-            context.User,
-            context.Guild,
-            context.Channel,
-            null);
-    }
-    [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
-    public static async Task ReportError(Exception response, IUser? user, IGuild? guild, IChannel? channel, IMessage? message)
-    {
-        SentrySdk.CaptureException(response, (scope) =>
-        {
-            scope.SetExtra("user", user);
-            scope.SetExtra("guild", guild);
-            scope.SetExtra("channel", channel);
-            scope.SetExtra("message", message);
-        });
-        var cont = CoreContext.Instance.GetRequiredService<ErrorReportService>();
-        await cont.ReportError(response, user, guild, channel, message);
-    }
-    [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
-    public static async Task ReportError(Exception exception, string extraText = "",
-        IReadOnlyDictionary<string, string>? extraAttachments = null)
-    {
-        SentrySdk.CaptureException(exception, (scope) =>
-        {
-            scope.SetExtra("extraText", extraText);
-        });
-        var cont = CoreContext.Instance.GetRequiredService<ErrorReportService>();
-        await cont.ReportException(exception, extraText, extraAttachments);
-    }
-
-    // TODO refactor all usage of ReportError to call ErrorReportService.Submit(ErrorReportBuilder)
     #endregion
 }

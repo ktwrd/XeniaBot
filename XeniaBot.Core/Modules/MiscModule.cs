@@ -23,6 +23,7 @@ public class MiscModule : InteractionModuleBase
     private readonly ProgramDetails _details;
     private readonly PrometheusService _prometheus;
     private readonly ErrorReportService _error;
+    private readonly XeniaEmbedFactory _embedFactory;
     public MiscModule(IServiceProvider services)
     {
         _client = services.GetRequiredService<DiscordShardedClient>();
@@ -30,6 +31,7 @@ public class MiscModule : InteractionModuleBase
         _details = services.GetRequiredService<ProgramDetails>();
         _prometheus = services.GetRequiredService<PrometheusService>();
         _error = services.GetRequiredService<ErrorReportService>();
+        _embedFactory = services.GetRequiredService<XeniaEmbedFactory>();
     }
 
     [SlashCommand("info", "Information about Xenia")]
@@ -38,7 +40,7 @@ public class MiscModule : InteractionModuleBase
     public async Task Info()
     {
         var urlDashboard = _config.HasDashboard ? "\n[Dashboard](" + _config.DashboardUrl + ")" : string.Empty;
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithDescription(string.Join(" ",
                 "Heya I'm Xenia, a general-purpose Discord Bot made by [kate](https://kate.pet).",
                 "If you're having any issues with using Xenia, don't hesitate to open a [Git Issue](https://github.com/ktwrd/XeniaBot/issues)."
@@ -92,7 +94,7 @@ public class MiscModule : InteractionModuleBase
             await Context.Interaction.FollowupAsync("You do not have permission to access this command");
             return;
         }
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithTitle("Reload Prometheus Metrics");
         
         if (!_config.Prometheus.Enable)
@@ -127,7 +129,7 @@ public class MiscModule : InteractionModuleBase
     {
         var inviteLink =
             $"https://discord.com/oauth2/authorize?client_id={Context.Client.CurrentUser.Id}&scope=bot&permissions={_config.InvitePermissions}";
-        await Context.Interaction.RespondAsync(embed: DiscordHelper.BaseEmbed()
+        await Context.Interaction.RespondAsync(embed: _embedFactory.CreateEmbed()
             .WithUrl(inviteLink)
             .WithTitle("Invite Xenia")
             .WithColor(Color.DarkGreen)
