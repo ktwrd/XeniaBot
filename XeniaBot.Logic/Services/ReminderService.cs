@@ -12,9 +12,12 @@ using XeniaBot.MongoData.Models;
 using XeniaBot.MongoData.Repositories;
 using XeniaBot.Shared;
 using XeniaBot.Shared.Helpers;
+using XeniaBot.Shared.Services;
 using Timer = System.Timers.Timer;
 
 namespace XeniaBot.Logic.Services;
+
+// TODO Refactor this entire class to use scheduled jobs with Quartz.NET
 
 [XeniaController]
 public class ReminderService : BaseService
@@ -23,12 +26,14 @@ public class ReminderService : BaseService
     private readonly ConfigData _configData;
     private readonly DiscordShardedClient _discordClient;
     private readonly ReminderRepository _reminderDb;
+    private readonly XeniaEmbedFactory _embedFactory;
     public ReminderService(IServiceProvider services)
         : base(services)
     {
         _configData = services.GetRequiredService<ConfigData>();
         _discordClient = services.GetRequiredService<DiscordShardedClient>();
         _reminderDb = services.GetRequiredService<ReminderRepository>();
+        _embedFactory = services.GetRequiredService<XeniaEmbedFactory>();
         CurrentReminders = new List<string>();
     }
     
@@ -284,7 +289,7 @@ public class ReminderService : BaseService
                 return;
             }
 
-            var embed = XeniaHelper.BaseEmbed()
+            var embed = _embedFactory.CreateEmbed()
                 .WithTitle("Reminder")
                 .WithDescription(model.Note)
                 .WithColor(Color.Blue);

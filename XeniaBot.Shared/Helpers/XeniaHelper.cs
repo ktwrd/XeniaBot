@@ -17,16 +17,6 @@ namespace XeniaBot.Shared.Helpers;
 
 public static class XeniaHelper
 {
-    [Obsolete("References CoreContext.Instance")]
-    public static EmbedBuilder BaseEmbed(EmbedBuilder? builder = null)
-    {
-        if (CoreContext.Instance == null)
-            throw new InvalidOperationException("CoreContext hasn't been initialized.");
-
-        var client = CoreContext.Instance.GetRequiredService<DiscordShardedClient>();
-        return BaseEmbed(client, builder);
-    }
-
     /// <summary>
     /// Format a Start and End timestamp into a string.
     /// </summary>
@@ -102,46 +92,6 @@ public static class XeniaHelper
         {
             return false;
         }
-    }
-    [Obsolete("References CoreContext.Instance")]
-    public static EmbedBuilder BaseEmbed(DiscordSocketClient client, EmbedBuilder? embed=null)
-    {
-        embed ??= new EmbedBuilder();
-
-        var icon = client.CurrentUser.GetAvatarUrl();
-
-        string? version = null;
-        if (CoreContext.Instance != null && CoreContext.Instance?.Details.Version != null)
-            version = CoreContext.Instance?.Details.Version;
-
-        var footer = new EmbedFooterBuilder()
-            .WithIconUrl(icon);
-        if (version != null)
-            footer.WithText($"Xenia v{version}");
-        
-        return embed
-            .WithTimestamp(DateTimeOffset.UtcNow)
-            .WithFooter(footer);
-    }
-    [Obsolete("References CoreContext.Instance")]
-    public static EmbedBuilder BaseEmbed(DiscordShardedClient client, EmbedBuilder? embed = null)
-    {
-        embed ??= new EmbedBuilder();
-
-        var icon = client.CurrentUser.GetAvatarUrl();
-
-        string? version = null;
-        if (CoreContext.Instance != null && CoreContext.Instance?.Details.Version != null)
-            version = CoreContext.Instance?.Details.Version;
-
-        var footer = new EmbedFooterBuilder()
-            .WithIconUrl(icon);
-        if (version != null)
-            footer.WithText($"Xenia v{version}");
-
-        return embed
-            .WithTimestamp(DateTimeOffset.UtcNow)
-            .WithFooter(footer);
     }
 
     public static readonly JsonSerializerOptions SerializerOptions = new JsonSerializerOptions()
