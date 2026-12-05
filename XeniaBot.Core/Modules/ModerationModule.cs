@@ -68,7 +68,9 @@ public class ModerationModule : InteractionModuleBase
         {
             embed.WithDescription($"Fatal Error! This has been reported to the developers.\n```\n{e.Message}\n```");
             await ExceptionHelper.RetryOnTimedOut(async () => await Context.Interaction.RespondAsync(embed: embed.Build(), ephemeral: true));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
         }
         return null;
     }
@@ -122,7 +124,9 @@ public class ModerationModule : InteractionModuleBase
             }));
             embed.WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await FollowupAsync(embed: embed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
             return;
         }
     }
@@ -196,7 +200,9 @@ public class ModerationModule : InteractionModuleBase
             }));
             embed.WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await FollowupAsync(embed: embed.Build()));
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(ex)
+                .WithContext(Context));
         }
     }
     
@@ -228,7 +234,9 @@ public class ModerationModule : InteractionModuleBase
             }));
             embed.WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await Context.Interaction.RespondAsync(embed: embed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
             return;
         }
 
@@ -273,7 +281,9 @@ public class ModerationModule : InteractionModuleBase
             }));
             embed.WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await Context.Interaction.RespondAsync(embed: embed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
             return;
         }
 
@@ -321,7 +331,9 @@ public class ModerationModule : InteractionModuleBase
                 .WithDescription($"```\n{e.Message}\n```")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await currentChannel.SendMessageAsync(embed: errEmbed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
             return;
         }
 
@@ -356,7 +368,9 @@ public class ModerationModule : InteractionModuleBase
                 .WithDescription($"```\n{e.Message}\n```")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await notifyMessage.ReplyAsync(embed: errEmbed.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(new ErrorReportBuilder()
+                .WithException(e)
+                .WithContext(Context));
         }
     }
 

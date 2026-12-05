@@ -101,7 +101,7 @@ public static class ExceptionHelper
     /// </summary>
     public static bool IsTimedOut(Exception exception)
     {
-        var sc = StringComparison.OrdinalIgnoreCase;
+        const StringComparison sc = StringComparison.OrdinalIgnoreCase;
         switch (exception)
         {
             case TimeoutException:

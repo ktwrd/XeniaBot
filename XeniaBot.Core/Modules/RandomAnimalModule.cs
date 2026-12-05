@@ -9,11 +9,12 @@ using System.Threading.Tasks;
 using XeniaBot.Core.Helpers;
 using XeniaBot.MongoData.Models;
 using XeniaBot.Shared;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Modules;
 
 [Group("randomanimal", "Random Animal Pic")]
-public class RandomAnimalModule : InteractionModuleBase
+public class RandomAnimalModule(ErrorReportService err) : InteractionModuleBase
 {
     private static readonly Logger Log = LogManager.GetLogger("Xenia.Interaction." + nameof(RandomAnimalModule));
     [SlashCommand("fox", "Get a random image of a fox")]
@@ -78,7 +79,10 @@ public class RandomAnimalModule : InteractionModuleBase
         {
             Log.Error(exception, "Failed to fetch data from URL " + url);
             await Context.Interaction.RespondAsync($"A fatal error occoured. The developers have been notified\n```\n{exception.Message}\n```");
-            await DiscordHelper.ReportError(exception, Context);
+            await err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(exception)
+                    .WithContext(Context));
         }
     }
 }

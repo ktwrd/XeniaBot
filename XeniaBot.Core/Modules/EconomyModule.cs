@@ -6,16 +6,19 @@ using Microsoft.Extensions.DependencyInjection;
 using XeniaBot.Core.Helpers;
 using XeniaBot.MongoData.Models;
 using XeniaBot.MongoData.Repositories;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Modules;
 
 [Group("economy", "Economy module. Money and stuff!")]
 public class EconomyModule : InteractionModuleBase
 {
+    private readonly ErrorReportService _err;
     private readonly EconomyProfileRepository _profileRepo;
 
     public EconomyModule(IServiceProvider services)
     {
+        _err = services.GetRequiredService<ErrorReportService>();
         _profileRepo = services.GetRequiredService<EconomyProfileRepository>();
     }
     
@@ -46,7 +49,10 @@ public class EconomyModule : InteractionModuleBase
             embed.WithDescription($"Failed to read data!\n```\n{ex.Message}\n```")
                 .WithColor(Color.Red);
             await Context.Interaction.RespondAsync(embed: embed.Build(), ephemeral: true);
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
             return;
         }
         
@@ -90,7 +96,10 @@ public class EconomyModule : InteractionModuleBase
             embed.WithDescription($"Failed to save data!\n```\n{ex.Message}\n```")
                 .WithColor(Color.Red);
             await Context.Interaction.RespondAsync(embed: embed.Build(), ephemeral: true);
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
             return;
         }
     }
@@ -120,7 +129,10 @@ public class EconomyModule : InteractionModuleBase
             embed.WithDescription($"Failed to read data!\n```\n{ex.Message}\n```")
                 .WithColor(Color.Red);
             await Context.Interaction.RespondAsync(embed: embed.Build(), ephemeral: true);
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
         }
     }
 }

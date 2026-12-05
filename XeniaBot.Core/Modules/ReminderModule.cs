@@ -47,7 +47,10 @@ public class ReminderModule : InteractionModuleBase
                 .WithDescription($"Failed to parse `when` parameter.\n```\n{msg}\n```")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await RespondAsync(embed: embedErr.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(e)
+                    .WithContext(Context));
             return;
         }
         var timestamp = DateTimeOffset.UtcNow.Add(timeSpan).ToUnixTimeSeconds();
@@ -91,7 +94,10 @@ public class ReminderModule : InteractionModuleBase
                 .WithDescription($"Failed to create reminder.\n`{msg}`")
                 .WithColor(Color.Red);
             await ExceptionHelper.RetryOnTimedOut(async () => await RespondAsync(embed: embedErr.Build()));
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(e)
+                    .WithContext(Context));
             return;
         }
 
