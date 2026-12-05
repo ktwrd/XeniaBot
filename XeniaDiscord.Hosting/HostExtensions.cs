@@ -164,5 +164,6 @@ public static class HostExtensions
         {
             return new DiscordShardedClient(s.GetRequiredService<DiscordSocketConfig>());
         });
+        services.AddSingleton<XeniaEmbedFactory>();
     }
 }
