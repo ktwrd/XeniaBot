@@ -9,16 +9,21 @@ using XeniaBot.Logic.Services;
 using XeniaBot.MongoData.Models;
 using XeniaBot.Shared;
 using XeniaBot.Shared.Helpers;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Modules;
 
 public class ReminderModule : InteractionModuleBase
 {
+    private readonly ErrorReportService _err;
     private readonly ReminderService _reminderService;
+    private readonly XeniaEmbedFactory _embedFactory;
 
     public ReminderModule(IServiceProvider services)
     {
+        _err = services.GetRequiredService<ErrorReportService>();
         _reminderService = services.GetRequiredService<ReminderService>();
+        _embedFactory = services.GetRequiredService<XeniaEmbedFactory>();
     }
     
     [SlashCommand("remind", "Create a reminder")]
@@ -90,7 +95,7 @@ public class ReminderModule : InteractionModuleBase
             return;
         }
 
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithTitle("Reminder Created")
             .WithDescription($"Reminder will be sent <t:{timestamp}:R>")
             .AddField("Notes", $"```\n{note}\n```")

@@ -8,20 +8,6 @@ namespace XeniaBot.Core.Helpers;
 
 public static class DiscordHelper
 {
-    [Obsolete("References CoreContext.Instance")]
-    public static EmbedBuilder BaseEmbed(EmbedBuilder? embed=null)
-    {
-        embed ??= new EmbedBuilder();
-        var core = CoreContext.Instance;
-        var client = core.GetRequiredService<DiscordShardedClient>();
-        var icon = ExceptionHelper.RetryOnTimedOut(() => client.CurrentUser.GetAvatarUrl());
-
-        return embed
-            .WithTimestamp(DateTimeOffset.UtcNow)
-            .WithFooter(new EmbedFooterBuilder()
-                .WithText($"Xenia v{core.Details.Version}")
-                .WithIconUrl(icon));
-    }
     public static async Task DeleteMessage(DiscordSocketClient client, SocketMessage arg)
     {
         if (arg is not SocketUserMessage message)
