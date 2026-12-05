@@ -23,27 +23,23 @@ public static class XeniaHelper
     /// <returns>HH hour(s) MM minute(s) SS second(s)</returns>
     public static string FormatDuration(DateTimeOffset start, DateTimeOffset end)
     {
-        var result = new List<string>();
+        var result = new List<string>(3);
         var span = end - start;
-
-        string pluralize(int c)
-        {
-            return c > 1 ? "s" : "";
-        }
 
         if (span.TotalSeconds < 1)
         {
             return $"{span.TotalMilliseconds}ms";
         }
-        
+
         if (span.Hours > 0)
-            result.Add($"{span.Hours} hour" + pluralize(span.Hours));
+            result.Add($"{span.Hours} hour" + Pluralize(span.Hours));
         if (span.Minutes > 0)
-            result.Add($"{span.Minutes} minute" + pluralize(span.Minutes));
+            result.Add($"{span.Minutes} minute" + Pluralize(span.Minutes));
         if (span.Seconds > 0)
-            result.Add($"{span.Seconds} second" + pluralize(span.Seconds));
-        return string.Join(" ", result);
+            result.Add($"{span.Seconds} second" + Pluralize(span.Seconds));
+        return string.Join(' ', result);
     }
+
     /// <summary>
     /// <inheritdoc cref="FormatDuration(System.DateTimeOffset,System.DateTimeOffset)"/>
     ///
@@ -67,6 +63,7 @@ public static class XeniaHelper
             return false;
         }
     }
+
     public static bool ChannelExists(DiscordShardedClient client, ulong guildId, ulong channelId)
     {
         try
@@ -126,10 +123,12 @@ public static class XeniaHelper
 
         return sb.ToString();
     }
+
     public static string GetGuildPrefix(ulong guildId, ConfigData data)
     {
         return data.Prefix;
     }
+    
     public static string[] GenerateDifference(string? before, string? after)
     {
         if (before == null)
@@ -152,7 +151,7 @@ public static class XeniaHelper
             lines.Add(lineContent);
         }
 
-        return lines.ToArray();
+        return [.. lines];
     }
 
     public static async Task TaskWhenAll(ICollection<Task> tasks, bool startAll = true)
@@ -208,7 +207,7 @@ public static class XeniaHelper
             var found = false;
             foreach (var it in allowedTypes.Where(e => e.IsAssignableFrom(x.PropertyType)))
             {
-                // only allow enums to be casted into non-strings.
+                // only allow enums to be cast into non-strings.
                 if (x.PropertyType.IsEnum &&
                     (typeof(string).IsAssignableFrom(x.PropertyType) ||
                      typeof(char).IsAssignableFrom(x.PropertyType)))
@@ -226,6 +225,7 @@ public static class XeniaHelper
 
         return dict;
     }
+
     public static Dictionary<string, object?>? DictionarySerialize(this SocketMessage? message)
     {
         var dict = ReflectionToDictionary(message, out var skippedProperties);
