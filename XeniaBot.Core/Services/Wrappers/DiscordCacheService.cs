@@ -281,7 +281,7 @@ public class DiscordCacheService : BaseService
             IncludeFields = true,
             WriteIndented = true,
             ReferenceHandler = ReferenceHandler.Preserve,
-            MaxDepth = 12,
+            MaxDepth = 4,
         };
 
     /// <summary>
