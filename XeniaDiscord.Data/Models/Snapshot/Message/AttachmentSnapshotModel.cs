@@ -49,10 +49,38 @@ public class AttachmentSnapshotModel
     public double? AudioDuration { get; set; }
     public string? AudioWaveform { get; set; }
     public string? AudioWaveformBytesAsBase64 { get; set; }
-    public AttachmentFlags Flags { get; set; }
+    public AttachmentSnapshotFlags Flags { get; set; }
     public string? ClipTitle { get; set; }
     public DateTime? ClipCreatedAt { get; set; }
 
+    /// <since>1.20</since>
+    public void UpdateFlags(IAttachment attachment)
+    {
+        var flags = AttachmentSnapshotFlags.None;
+        if (attachment.Flags.HasFlag(AttachmentFlags.IsClip))
+        {
+            flags |= AttachmentSnapshotFlags.IsClip;
+        }
+        if (attachment.Flags.HasFlag(AttachmentFlags.IsThumbnail))
+        {
+            flags |= AttachmentSnapshotFlags.IsThumbnail;
+        }
+        if (attachment.Flags.HasFlag(AttachmentFlags.IsRemix))
+        {
+            flags |= AttachmentSnapshotFlags.IsRemix;
+        }
+        if (attachment.Flags.HasFlag(AttachmentFlags.IsSpoiler))
+        {
+            flags |= AttachmentSnapshotFlags.IsSpoiler;
+        }
+        if (attachment.Flags.HasFlag(AttachmentFlags.IsAnimated))
+        {
+            flags |= AttachmentSnapshotFlags.IsAnimated;
+        }
+
+        Flags = flags;
+    }
+    
     /// <summary>
     /// Property Accessor
     /// </summary>
@@ -65,6 +93,26 @@ public class AttachmentSnapshotModel
             b.ToTable(TableName)
                 .HasKey(e => e.RecordId);
             b.HasIndex(e => e.RecordCreatedAt).IsUnique(false).IsDescending(true);
+
+            b.Property(e => e.Flags).HasConversion<long>();
         });
     }
+}
+
+/// <summary>
+/// <para>Database friendly version of <see cref="Discord.AttachmentFlags"/></para>
+///
+/// <strong>IMPORTANT:</strong>
+/// This is not bit-for-bit compatible with <see cref="Discord.AttachmentFlags"/>
+/// </summary>
+/// <since>1.20</since>
+[Flags]
+public enum AttachmentSnapshotFlags : long
+{
+    None = 0,
+    IsClip = 1 << 0,
+    IsThumbnail = 1 << 1,
+    IsRemix = 1 << 2,
+    IsSpoiler = 1 << 3,
+    IsAnimated = 1 << 4,
 }
