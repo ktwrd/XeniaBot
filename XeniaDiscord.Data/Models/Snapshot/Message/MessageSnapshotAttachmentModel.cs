@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+// ReSharper disable PropertyCanBeMadeInitOnly.Global
 
 namespace XeniaDiscord.Data.Models.Snapshot;
 
