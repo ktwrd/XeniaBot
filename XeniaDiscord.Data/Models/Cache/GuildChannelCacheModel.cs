@@ -1,5 +1,8 @@
 using Discord;
 using System.ComponentModel.DataAnnotations;
+// ReSharper disable PropertyCanBeMadeInitOnly.Global
+// ReSharper disable UnusedAutoPropertyAccessor.Global
+// ReSharper disable UnusedMember.Global
 
 namespace XeniaDiscord.Data.Models.Cache;
 
@@ -12,7 +15,7 @@ public class GuildChannelCacheModel
     {
         ChannelId = "0";
         GuildId = "0";
-        Name = "";
+        Name = string.Empty;
         Kind = GuildChannelCacheKind.Unknown;
 
         RecordCreatedAt = DateTime.UtcNow;
@@ -24,11 +27,24 @@ public class GuildChannelCacheModel
     {
         ChannelId = channel.Id.ToString();
         GuildId = channel.GuildId.ToString();
-        Name = string.IsNullOrEmpty(channel.Name?.Trim()) ? "" : channel.Name.Trim();
-        Kind = GuildChannelCacheKind.Unknown;
+        FromExisting(channel);
+    }
 
-        if (channel is ITextChannel)
+    // ReSharper disable once MemberCanBePrivate.Global
+    public void FromExisting(IGuildChannel? channel)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+        ChannelId = channel.Id.ToString();
+        GuildId = channel.GuildId.ToString();
+        Name = string.IsNullOrWhiteSpace(channel.Name?.Trim()) ? string.Empty : channel.Name.Trim();
+        Kind = GuildChannelCacheKind.Unknown;
+        IsSpoilerChannel = channel.Flags.HasFlag(ChannelFlags.IsSpoilerChannel);
+
+        if (channel is ITextChannel textChannel)
+        {
             Kind |= GuildChannelCacheKind.Text;
+            IsNsfw = textChannel.IsNsfw;
+        }
         if (channel is IVoiceChannel)
             Kind |= GuildChannelCacheKind.Voice;
         if (channel is IStageChannel)
@@ -67,9 +83,32 @@ public class GuildChannelCacheModel
     public string Name { get; set; }
 
     /// <summary>
+    /// Shorthand for
+    /// <code>!string.IsNullOrWhitespace(Name?.Trim())</code>
+    /// </summary>
+    // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
+    public bool HasChannelName() => !string.IsNullOrWhiteSpace(Name?.Trim());
+
+    /// <summary>
     /// What kind of channel is this? (flags)
     /// </summary>
     public GuildChannelCacheKind Kind { get; set; }
+    
+    /// <summary>
+    /// From: <see cref="Discord.ChannelFlags.IsSpoilerChannel"/>
+    /// </summary>
+    /// <since>1.20</since>
+    public bool? IsSpoilerChannel { get; set; }
+    
+    /// <summary>
+    /// Is this an NSFW channel?
+    /// Value is <see langword="null"/> when record is from before 1.20, or it's not a text channel.
+    /// </summary>
+    /// <remarks>
+    /// From: <see cref="Discord.ITextChannel.IsNsfw"/>
+    /// </remarks>
+    /// <since>1.20</since>
+    public bool? IsNsfw { get; set; }
 
     /// <summary>
     /// UTC Time when this channel was created
