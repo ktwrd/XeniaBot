@@ -360,12 +360,8 @@ public class XeniaDbContext : DbContext
             });
 
             b.HasOne(e => e.GuildCache)
-            .WithMany()
-            .HasForeignKey(e => e.GuildId);
-
-            b.HasMany(e => e.ServerLogChannels)
-            .WithOne(e => e.ServerLogGuild)
-            .HasForeignKey(e => e.GuildId);
+                .WithMany()
+                .HasForeignKey(e => e.GuildId);
         });
         builder.Entity<ServerLogChannelModel>(b =>
         {
@@ -380,8 +376,11 @@ public class XeniaDbContext : DbContext
             });
 
             b.HasOne(e => e.GuildCache)
-            .WithMany()
-            .HasForeignKey(e => e.GuildId);
+                .WithMany()
+                .HasForeignKey(e => e.GuildId);
+            b.HasOne(e => e.ServerLogGuild)
+                .WithMany(e => e.ServerLogChannels)
+                .HasForeignKey(e => e.GuildId);
         });
         #endregion
 
