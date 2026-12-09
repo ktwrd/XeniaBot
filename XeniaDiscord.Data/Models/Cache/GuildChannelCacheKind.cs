@@ -1,3 +1,4 @@
+// ReSharper disable UnusedMember.Global
 namespace XeniaDiscord.Data.Models.Cache;
 
 [Flags]
