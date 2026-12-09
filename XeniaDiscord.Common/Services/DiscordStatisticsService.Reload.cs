@@ -37,6 +37,8 @@ partial class DiscordStatisticsService
     }
     private async Task MetricCollectionThread()
     {
+        // wait 3s before starting loop as to not cause fuckery with the database
+        Thread.Sleep(3_000);
         int i = 1;
         while (true)
         {
