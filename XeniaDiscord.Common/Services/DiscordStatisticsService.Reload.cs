@@ -8,6 +8,7 @@ partial class DiscordStatisticsService
 {
     #region Collection Thread
     private bool _collectionThreadExists;
+    // TODO requires code cleanup, and probably should migrate to Quartz.NET
     private void CreateCollectionThread()
     {
         if (_collectionThreadExists) return;
@@ -25,7 +26,7 @@ partial class DiscordStatisticsService
                 catch (Exception ex)
                 {
                     _log.Warn(ex, $"Failed to call {nameof(MetricCollectionThread)}");
-                    Task.Delay(500).Wait();
+                    Thread.Sleep(500);
                 }
             }
             _collectionThreadExists = false;
