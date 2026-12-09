@@ -17,10 +17,10 @@ namespace XeniaDiscord.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.8")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "discord_snapshot_source", new[] { "unknown", "member_joined", "member_updated", "user_updated", "user_left", "user_banned", "user_unbanned", "role_created", "role_updated", "role_deleted", "joined_guild", "left_guild", "guild_updated" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "discord_snapshot_source", new[] { "unknown", "member_joined", "member_updated", "user_updated", "user_left", "user_banned", "user_unbanned", "role_created", "role_updated", "role_deleted", "joined_guild", "left_guild", "guild_updated", "admin_task" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "role_preserve_audit_action", new[] { "unknown", "blacklist_add", "blacklist_remove", "enable", "disable", "applied_roles" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "role_preserve_audit_applied_role_action", new[] { "failure_unknown", "success_grant", "skipped_role_does_not_exist", "skipped_blacklisted", "failure_missing_permissions", "failure_missing_permissions_hierarchy" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -276,6 +276,12 @@ namespace XeniaDiscord.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<bool?>("IsNsfw")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsSpoilerChannel")
+                        .HasColumnType("boolean");
 
                     b.Property<long>("Kind")
                         .HasColumnType("bigint");
@@ -778,9 +784,6 @@ namespace XeniaDiscord.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
-                    b.Property<string>("ServerLogGuildGuildId")
-                        .HasColumnType("character varying(40)");
-
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -789,8 +792,6 @@ namespace XeniaDiscord.Data.Migrations
                         .HasColumnType("character varying(40)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("ServerLogGuildGuildId");
 
                     b.HasIndex("GuildId", "ChannelId", "Event");
 
@@ -1575,7 +1576,7 @@ namespace XeniaDiscord.Data.Migrations
 
             modelBuilder.Entity("XeniaDiscord.Data.Models.ServerLog.ServerLogChannelModel", b =>
                 {
-                    b.HasOne("XeniaDiscord.Data.Models.ServerLog.ServerLogGuildModel", null)
+                    b.HasOne("XeniaDiscord.Data.Models.ServerLog.ServerLogGuildModel", "ServerLogGuild")
                         .WithMany("ServerLogChannels")
                         .HasForeignKey("GuildId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1586,10 +1587,6 @@ namespace XeniaDiscord.Data.Migrations
                         .HasForeignKey("GuildId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.HasOne("XeniaDiscord.Data.Models.ServerLog.ServerLogGuildModel", "ServerLogGuild")
-                        .WithMany()
-                        .HasForeignKey("ServerLogGuildGuildId");
 
                     b.Navigation("GuildCache");
 

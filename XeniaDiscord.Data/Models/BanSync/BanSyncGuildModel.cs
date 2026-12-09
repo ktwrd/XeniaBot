@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 
 namespace XeniaDiscord.Data.Models.BanSync;
 
@@ -12,7 +13,7 @@ public class BanSyncGuildModel
     }
     public BanSyncGuildModel(ulong guildId)
     {
-        GuildId = guildId.ToString();
+        GuildId = guildId.ToString("D", NumberFormatInfo.InvariantInfo);
     }
 
     /// <summary>
