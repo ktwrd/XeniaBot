@@ -127,14 +127,12 @@ public class MiscModule : InteractionModuleBase
     [UsedImplicitly]
     public async Task Invite()
     {
-        var inviteLink =
-            $"https://discord.com/oauth2/authorize?client_id={Context.Client.CurrentUser.Id}&scope=bot&permissions={_config.InvitePermissions}";
+        var inviteLink = $"https://discord.com/oauth2/authorize?client_id={Context.Client.CurrentUser.Id}&scope=bot&permissions={_config.InvitePermissions}";
         await Context.Interaction.RespondAsync(embed: _embedFactory.CreateEmbed()
             .WithUrl(inviteLink)
             .WithTitle("Invite Xenia")
             .WithColor(Color.DarkGreen)
-            .WithDescription(
-                "To invite Xenia to your own server, click on the \"Invite Xenia\" link and it should take you to Discord's Website to invite Xenia to any of your servers!")
+            .WithDescription("To invite Xenia to your own server, click on the \"Invite Xenia\" link and it should take you to Discord's Website to invite Xenia to any of your servers!")
             .Build());
     }
 
@@ -165,25 +163,32 @@ public class MiscModule : InteractionModuleBase
         {
             await DeferAsync();   
             var client = new HttpClient();
-            client.DefaultRequestHeaders.Add("User-Agent", $"Xenia Bot (https://github.com/ktwrd/xeniabot)");
+            client.DefaultRequestHeaders.Add("User-Agent", "Xenia Bot (https://github.com/ktwrd/xeniabot)");
             client.DefaultRequestHeaders.Add("Accept", "application/json");
             var response = await client.GetAsync("https://icanhazdadjoke.com/");
             var text = response.Content.ReadAsStringAsync().Result;
-            var deser = JObject.Parse(text);
-            if (deser?.TryGetValue("joke", out var jokeValue) ?? false && jokeValue != null)
+            var data = JObject.Parse(text);
+            if (data?.TryGetValue("joke", out var jokeValue) ?? false && jokeValue != null)
             {
                 await FollowupAsync(jokeValue.ToString());
             }
             else
             {
-                await FollowupAsync("`Failed to get dad joke ;w;`");
-                await _error.ReportError(response, Context);
+                await FollowupAsync("Failed to fetch data! This error has been reported to the developers.");
+                await _error.Submit(
+                    new ErrorReportBuilder()
+                        .WithContext(Context)
+                        .WithHttpResponseMessage(response)
+                        .WithHttpResponseText(text));
             }
         }
         catch (Exception ex)
         {
-            await FollowupAsync($"`Failed to get dad joke ;w; ({ex.Message})`");
-            await _error.ReportError(ex, Context);
+            await FollowupAsync("Failed to fetch data! This error has been reported to the developers.");
+            await _error.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
         }
     }
 }
