@@ -30,22 +30,6 @@ public static class DiscordHelper
         if (msg != null)
             await msg.DeleteAsync();
     }
-    
-    [Obsolete("References CoreContext.Instance")]
-    public static string GetUptimeString()
-    {
-        var current = DateTimeOffset.UtcNow;
-        var start = DateTimeOffset.FromUnixTimeSeconds(CoreContext.Instance?.StartTimestamp ?? 0);
-        var diff = current - start;
-        var data = new List<string>();
-        if (Math.Floor(diff.TotalHours) > 0)
-            data.Add($"{Math.Floor(diff.TotalHours)}hr");
-        if (diff.Minutes > 0)
-            data.Add($"{diff.Minutes}m");
-        if (diff.Seconds > 0)
-            data.Add($"{diff.Seconds}s");
-        return string.Join(" ", data);
-    }
 
     #region HasGuildPermission
     public static async Task<bool> HasGuildPermission(IGuild guild, IUser user, GuildPermission[] permissions)
