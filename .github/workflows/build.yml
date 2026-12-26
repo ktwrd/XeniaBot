@@ -7,17 +7,15 @@ on:
     branches: [ "main", "develop", "reborn" ]
 
 jobs:
-
   build:
-
     strategy:
       matrix:
         configuration: [ Release ]
         projectName: [ XeniaBot.Core, XeniaBot.WebPanel ]
         runtime: [ linux-x64 ]
-
-    runs-on: windows-latest
-
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
     - name: Checkout
       uses: actions/checkout@v7
@@ -35,6 +33,9 @@ jobs:
 
     - name: Clean
       run: dotnet clean ./XeniaBot.sln --configuration ${{ matrix.configuration }} && dotnet nuget locals all --clear
+    
+    - name: Unit Test
+      run: dotnet run test
 
     - name: Publish
       run: |
@@ -54,4 +55,3 @@ jobs:
         name: ${{ matrix.projectName }} (${{ matrix.configuration }}, ${{ matrix.runtime }})
         path: |
           ./${{ matrix.projectName }}.zip
-
