@@ -91,6 +91,9 @@ public static class Program
     private const bool Debug = false;
     #endif
     #endregion
+
+    private static DiscordService? _discordService;
+    private static ErrorReportService? _errorReportService;
     public static void Main(string[] args)
     {
         StartTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -140,8 +143,9 @@ public static class Program
 
         var app = builder.Build();
         Application = app;
+        _discordService = app.Services.GetService<DiscordService>();
+        _errorReportService = app.Services.GetService<ErrorReportService>();
         AppDomain.CurrentDomain.UnhandledException += (a, b) => CurrentDomain_UnhandledException(app.Services, a, b);
-
         app.UseHttpLogging();
         app.UseHttpMetrics();
         
@@ -220,7 +224,7 @@ public static class Program
     {
         if (e.ExceptionObject is Exception ex)
         {
-            var cex = new XeniaFatalException(e, services.GetService<DiscordService>());
+            var cex = new XeniaFatalException(e, _discordService);
             Log.Fatal(cex);
             SentryId? eventId = null;
             try
@@ -234,11 +238,9 @@ public static class Program
 
             try
             {
-                var errorReportService = services.GetService<ErrorReportService>();
-                if (services.GetService<DiscordService>()?.IsReady == true &&
-                    errorReportService != null)
+                if (_discordService?.IsReady == true && _errorReportService != null)
                 {
-                    errorReportService.Submit(new ErrorReportBuilder()
+                    _errorReportService.Submit(new ErrorReportBuilder()
                         .WithException(ex)
                         .WithNotes("Unhandled exception" + (e.IsTerminating ? "\nApplication is terminating!" : string.Empty))).Wait();
                 }
