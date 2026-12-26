@@ -81,53 +81,46 @@ public class DiscordCacheService : BaseService
         return Task.CompletedTask;
     }
 
-    public event MessageDiffDelegate MessageChange;
-    public event UserDiffDelegate UserChange;
-    public event GuildMemberDiffDelegate GuildMemberChange;
-    public event GuildDiffDelegate GuildChange;
-    public event ChannelDiffDelegate ChannelChange;
+    public event MessageDiffDelegate? MessageChange;
+    public event UserDiffDelegate? UserChange;
+    public event GuildMemberDiffDelegate? GuildMemberChange;
+    public event GuildDiffDelegate? GuildChange;
+    public event ChannelDiffDelegate? ChannelChange;
     private void OnMessageChange(MessageChangeType type, CacheMessageModel current, CacheMessageModel? previous)
     {
-        if (MessageChange != null)
-        {
-            MessageChange?.Invoke(type, current, previous);
-        }
+        MessageChange?.Invoke(type, current, previous);
     }
 
-    private void OnUserChange(CacheChangeType type, CacheUserModel current, CacheUserModel? previous)
+    private void OnUserChange(
+        CacheChangeType type,
+        CacheUserModel current,
+        CacheUserModel? previous)
     {
-        if (UserChange != null)
-        {
-            UserChange?.Invoke(type, current, previous);
-        }
+        UserChange?.Invoke(type, current, previous);
     }
 
-    private void OnGuildMemberChange(CacheChangeType type,
+    private void OnGuildMemberChange(
+        CacheChangeType type,
         CacheGuildMemberModel current,
         CacheGuildMemberModel? previous)
     {
-        if (GuildMemberChange != null)
-        {
-            GuildMemberChange?.Invoke(type, current, previous);
-        }
+        GuildMemberChange?.Invoke(type, current, previous);
     }
 
-    private void OnGuildChange(CacheChangeType type,
+    private void OnGuildChange(
+        CacheChangeType type,
         CacheGuildModel current,
         CacheGuildModel? previous)
     {
-        if (GuildChange != null)
-        {
-            GuildChange?.Invoke(type, current, previous);
-        }
+        GuildChange?.Invoke(type, current, previous);
     }
 
-    private void OnChannelChange(CacheChangeType type,
+    private void OnChannelChange(
+        CacheChangeType type,
         CacheGuildChannelModel current,
         CacheGuildChannelModel? previous)
     {
-        if (ChannelChange != null)
-            ChannelChange?.Invoke(type, current, previous);
+        ChannelChange?.Invoke(type, current, previous);
     }
 
     private async Task _client_UserUpdated(SocketUser previous, SocketUser current)
