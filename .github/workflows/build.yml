@@ -35,7 +35,7 @@ jobs:
       run: dotnet clean ./XeniaBot.sln --configuration ${{ matrix.configuration }} && dotnet nuget locals all --clear
     
     - name: Unit Test
-      run: dotnet run test
+      run: dotnet test
 
     - name: Publish
       run: |
