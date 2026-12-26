@@ -14,6 +14,7 @@ using XeniaBot.Shared;
 using XeniaBot.Shared.Helpers;
 using XeniaBot.Shared.Services;
 using Timer = System.Timers.Timer;
+using ExceptionHelper = XeniaBot.Shared.Helpers.ExceptionHelper;
 
 namespace XeniaBot.Logic.Services;
 
