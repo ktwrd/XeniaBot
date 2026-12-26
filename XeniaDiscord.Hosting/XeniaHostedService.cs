@@ -102,10 +102,12 @@ public class XeniaHostedService(IServiceProvider services, ILogger<XeniaHostedSe
     /// </summary>
     private void AllBaseServices(Func<IBaseService, Task> func)
     {
-        Task.WhenAll(services.GetServices<IBaseService>()
-                .OrderBy(v => v.Priority)
-                .ThenBy(v => v.GetType().AssemblyQualifiedName)
-                .Select(ProcessItem))
+        var detectedServices = services.GetServices<IBaseService>()
+            .OrderBy(v => v.Priority)
+            .ThenBy(v => v.GetType().AssemblyQualifiedName)
+            .ToArray();
+        logger.LogInformation("Services:\n" + string.Join("\n", detectedServices.Select(e => e.GetType().ToString())));
+        Task.WhenAll(detectedServices.Select(ProcessItem))
             .GetAwaiter().GetResult();
         async Task ProcessItem(IBaseService svc)
         {

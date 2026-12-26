@@ -51,13 +51,41 @@ public class InteractionHandler
         Log.Debug($"Loaded [{_interactionService.Modules.Count}] modules\n" + string.Join("\n", lines));
         _client.ModalSubmitted += ModalSubmittedAsync;
         _client.ButtonExecuted += ButtonExecutedAsync;
+        _client.SlashCommandExecuted += ClientOnSlashCommandExecuted;
         _client.InteractionCreated += InteractionCreateAsync;
+    }
+
+    private async Task ClientOnSlashCommandExecuted(SocketSlashCommand interaction)
+    {
+        try
+        {
+            Log.Trace(FormatName(interaction));
+            var context = new ShardedInteractionContext<SocketSlashCommand>(
+                _client,
+                interaction);
+            var result = await _interactionService.ExecuteCommandAsync(
+                context,
+                _services);
+            if (result.Error != null)
+            {
+                Log.Warn(result.ErrorReason);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, $"Failed to handle interation {interaction.Id} invoked by user \"{interaction.User.GlobalName}\" ({interaction.User.Username}, {interaction.User.Id})");
+            SentrySdk.CaptureException(ex, scope =>
+            {
+                scope.SetInteractionInfo(interaction);
+            });
+        }
     }
 
     private async Task ButtonExecutedAsync(SocketMessageComponent interaction)
     {
         try
         {
+            Log.Trace(FormatName(interaction));
             var context = new ShardedInteractionContext<SocketMessageComponent>(
                 _client,
                 interaction);
@@ -83,6 +111,7 @@ public class InteractionHandler
     {
         try
         {
+            Log.Trace(FormatName(interaction));
             var context = new ShardedInteractionContext<SocketModal>(
                 _client,
                 interaction);
