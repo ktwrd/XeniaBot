@@ -49,7 +49,7 @@ public class MiscModule : InteractionModuleBase
                 "```",
                 $"Guilds:     {_client.Guilds.Count}",
                 $"Latency:    {_client.Latency}ms",
-                $"Uptime:     {DiscordHelper.GetUptimeString()}",
+                $"Uptime:     {_details.FormatUptime()}",
                 $"Version:    {_details.Version}",
                 $"Build Date: {_details.VersionDate}",
                 "```"
