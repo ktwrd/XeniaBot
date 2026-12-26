@@ -2,11 +2,13 @@
 using Discord.Interactions;
 using System;
 using System.Threading.Tasks;
+using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using XeniaBot.Core.Helpers;
 using XeniaBot.Core.Services.BotAdditions;
 using XeniaBot.MongoData.Repositories;
 using XeniaBot.Shared;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Modules;
 
@@ -14,19 +16,23 @@ namespace XeniaBot.Core.Modules;
 [CommandContextType(InteractionContextType.Guild)]
 public class ConfessionAdminModule : InteractionModuleBase
 {
+    private readonly ErrorReportService _err;
     private readonly ConfessionService _service;
     private readonly ConfessionConfigRepository _repo;
 
     public ConfessionAdminModule(IServiceProvider services)
     {
+        _err = services.GetRequiredService<ErrorReportService>();
         _service = services.GetRequiredService<ConfessionService>();
         _repo = services.GetRequiredService<ConfessionConfigRepository>();
     }
 
-    [SlashCommand("purge", "Remove all traces of the Confession Module from this guild")]
+    [UsedImplicitly]
+    [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
     [RequireUserPermission(ChannelPermission.ManageChannels)]
     [RequireBotPermission(GuildPermission.ManageMessages)]
-    [RegisterDBLCommand]
+    [SlashCommand("purge", "Remove all traces of the Confession Module from this guild")]
     public async Task Purge()
     {
         var item = await _repo.GetGuild(Context.Guild.Id);
@@ -43,15 +49,20 @@ public class ConfessionAdminModule : InteractionModuleBase
         catch (Exception ex)
         {
             await Context.Interaction.RespondAsync($"Failed to delete from database\n```\n{ex.Message}\n```");
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithNotes("Failed to delete record for Guild " + Context.Guild.Id));
             return;
         }
-        await Context.Interaction.RespondAsync("Deleted Guild from Database");
+        await Context.Interaction.RespondAsync("Successfully deleted Guild from Database");
     }
 
-    [SlashCommand("set", "Setup the Confession Module")]
-    [RequireUserPermission(GuildPermission.ManageChannels)]
+    [UsedImplicitly]
     [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
+    [RequireUserPermission(GuildPermission.ManageGuild)]
+    [SlashCommand("set", "Setup the Confession Module")]
     public async Task Set(
         [Summary(name: "output-channel", description: "Channel where confessions will be sent to")]
         [ChannelTypes(ChannelType.Text)]

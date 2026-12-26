@@ -12,14 +12,10 @@ public static class EmbedHelper
         Maybe<string> codeBlock)
     {
         if (codeBlock.HasNoValue) return content.Length >= 1024;
-
-        var sb = new StringBuilder("```");
-        if (!string.IsNullOrEmpty(codeBlock.Value))
-            sb.Append(codeBlock.Value);
-        sb.AppendLine();
-        sb.Append(content);
-        sb.AppendLine();
-        sb.Append("```");
-        return sb.Length >= 1024;
+        const string additionalContent = "```\n\n```";
+        return additionalContent.Length
+            + content.Length
+            + (codeBlock.HasValue ? codeBlock.Value.Length : 0)
+            >= 1024;
     }
 }

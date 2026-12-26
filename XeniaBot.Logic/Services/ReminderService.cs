@@ -18,21 +18,23 @@ using ExceptionHelper = XeniaBot.Shared.Helpers.ExceptionHelper;
 
 namespace XeniaBot.Logic.Services;
 
+// TODO Refactor this entire class to use scheduled jobs with Quartz.NET
+
 [XeniaController]
 public class ReminderService : BaseService
 {
     private readonly Logger _log = LogManager.GetLogger("Xenia." + nameof(ReminderService));
-    private readonly CoreContext _core;
     private readonly ConfigData _configData;
     private readonly DiscordShardedClient _discordClient;
     private readonly ReminderRepository _reminderDb;
+    private readonly XeniaEmbedFactory _embedFactory;
     public ReminderService(IServiceProvider services)
         : base(services)
     {
-        _core = services.GetRequiredService<CoreContext>();
         _configData = services.GetRequiredService<ConfigData>();
         _discordClient = services.GetRequiredService<DiscordShardedClient>();
         _reminderDb = services.GetRequiredService<ReminderRepository>();
+        _embedFactory = services.GetRequiredService<XeniaEmbedFactory>();
         CurrentReminders = new List<string>();
     }
     
@@ -288,7 +290,7 @@ public class ReminderService : BaseService
                 return;
             }
 
-            var embed = XeniaHelper.BaseEmbed()
+            var embed = _embedFactory.CreateEmbed()
                 .WithTitle("Reminder")
                 .WithDescription(model.Note)
                 .WithColor(Color.Blue);

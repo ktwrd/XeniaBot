@@ -20,7 +20,7 @@ namespace XeniaBot.Shared.Services;
 [XeniaController]
 public class ErrorReportService : BaseService
 {
-    private static readonly Logger _log = LogManager.GetLogger("Xenia." + nameof(ErrorReportService));
+    private static readonly Logger Log = LogManager.GetLogger("Xenia." + nameof(ErrorReportService));
     private readonly DiscordShardedClient _client;
     private readonly ConfigData _config;
 
@@ -28,25 +28,22 @@ public class ErrorReportService : BaseService
         : base(services)
     {
         _client = services.GetRequiredService<DiscordShardedClient>();
-        _config = services.GetRequiredService<ConfigData>();
-        if (_config == null)
+        _config = services.GetService<ConfigData>()
+            ?? throw new InvalidOperationException($"Missing required type in dependency injection: {typeof(ConfigData)}");
+        
+        if (_config.ErrorReporting == null)
         {
-            _log.Error($"_config is null!");
-            Environment.Exit(1);
-        }
-        else if (_config.ErrorReporting == null)
-        {
-            _log.Error($"_config.ErrorReporting is null!");
+            Log.Error("_config.ErrorReporting is null!");
             Environment.Exit(1);
         }
         else if (_config.ErrorReporting.GuildId == null)
         {
-            _log.Error($"_config.ErrorReporting.GuildId is null!");
+            Log.Error("_config.ErrorReporting.GuildId is null!");
             Environment.Exit(1);
         }
         else if (_config.ErrorReporting.ChannelId == null)
         {
-            _log.Error($"_config.ErrorReporting.ChannelId is null!");
+            Log.Error("_config.ErrorReporting.ChannelId is null!");
             Environment.Exit(1);
         }
     }
@@ -68,7 +65,7 @@ public class ErrorReportService : BaseService
     [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
     public async Task ReportError(HttpResponseMessage response, ICommandContext commandContext)
     {
-        await ReportHTTPError(response,
+        await ReportHttpError(response,
             commandContext.User,
             commandContext.Guild,
             commandContext.Channel,
@@ -77,33 +74,81 @@ public class ErrorReportService : BaseService
     [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
     public async Task ReportError(HttpResponseMessage response, IInteractionContext context)
     {
-        await ReportHTTPError(response,
+        await ReportHttpError(response,
             context.User,
             context.Guild,
             context.Channel,
             null);
     }
     [Obsolete("Use ErrorReportService.Submit(ErrorReportBuilder)")]
-    public async Task ReportHTTPError(HttpResponseMessage response,
+    public async Task ReportHttpError(
+        HttpResponseMessage response,
         IUser user,
         IGuild guild,
         IChannel channel,
-        IMessage? message)
+        IMessage? message,
+        string? responseContent = null)
     {
         var stack = Environment.StackTrace;
-        var embed = new EmbedBuilder()
+        var embed = new EmbedBuilder
         {
-            Title = "Failed to execute message!",
-            Description = "Failed to send HTTP Request.\n" + string.Join("\n", new string[]
-            {
+            Title = "Failed to process message!",
+            Description = string.Join("\n",
+                "Failed to send Http request.",
+                string.Empty,
                 "```",
                 $"Author: {user.Username}#{user.Discriminator} ({user.Id})",
-                $"Guild: {guild.Name} ({guild.Id})",
+                $"Guild: {guild.Name.Replace('`', '\'')} ({guild.Id})",
                 $"Channel: {channel.Name} ({channel.Id})",
+                $"Source Message: {message?.Id}",
                 "```"
-            })
+            )
         };
         var attachments = new List<FileAttachment>();
+
+        if (!string.IsNullOrWhiteSpace(responseContent))
+        {
+            if (responseContent.Length < 1048)
+            {
+                embed.AddField("HTTP Response Content", responseContent);
+            }
+            else
+            {
+                attachments.Add(
+                    new FileAttachment(
+                        new MemoryStream(Encoding.UTF8.GetBytes(responseContent)),
+                        "http-response-content.txt"));
+            }
+        }
+        
+        var metadata = new Dictionary<string, object?>()
+        {
+            { "StatusCode", $"{response.StatusCode} ({(int)response.StatusCode})" },
+            { "RequestUri", response.RequestMessage?.RequestUri?.ToString() },
+            { "SerializedHeaders", JsonSerializer.Serialize(response.Headers, SerializerOptions) },
+            { "SerializedTrailingHeaders", JsonSerializer.Serialize(response.TrailingHeaders, SerializerOptions) },
+            { "SerializedContentHeaders", JsonSerializer.Serialize(response.Content.Headers, SerializerOptions) },
+        };
+        try
+        {
+            var metadataJson = JsonSerializer.Serialize(metadata, SerializerOptions);
+            attachments.Add(
+                new FileAttachment(
+                    new MemoryStream(Encoding.UTF8.GetBytes(metadataJson)),
+                    "http-metadata.json"));
+        }
+        catch (Exception ex)
+        {
+            const string errFilename = "http-metadata-error.txt";
+            embed.AddField(
+                name: "HTTP Response Metadata",
+                $"Failed to serialize as JSON. Error has been attached as `{errFilename}`",
+                inline: true);
+            attachments.Add(
+                new FileAttachment(
+                    new MemoryStream(Encoding.UTF8.GetBytes(ex.ToString())),
+                    "http-metadata-error.txt"));
+        }
 
         GenerateAttachments(
             embed,
@@ -111,23 +156,12 @@ public class ErrorReportService : BaseService
             null,
             stack,
             null);
-
+        
         embed.AddField("HTTP Details", string.Join("\n", new string[]
         {
-            "```",
-            $"Code: {response.StatusCode} ({(int)response.StatusCode})",
-            $"URL: {response.RequestMessage?.RequestUri}",
-            "```"
+            $"**Code:** {response.StatusCode} ({(int)response.StatusCode})",
+            $"**URL:** {response.RequestMessage?.RequestUri}",
         }));
-        var responseHeadersText = string.Join("\n", new string[]
-        {
-            "```",
-            JsonSerializer.Serialize(response.Headers, SerializerOptions),
-            JsonSerializer.Serialize(response.TrailingHeaders, SerializerOptions),
-            JsonSerializer.Serialize(response.Content.Headers, SerializerOptions),
-            "```"
-        });
-        embed.AddField("Response Headers", responseHeadersText);
 
         var logGuild = ExceptionHelper.RetryOnTimedOut(() => _client.GetGuild(_config.ErrorReporting.GuildId));
         var logChannel = ExceptionHelper.RetryOnTimedOut(() => logGuild.GetTextChannel(_config.ErrorReporting.ChannelId));
@@ -170,7 +204,7 @@ public class ErrorReportService : BaseService
             scope.SetExtra("channel", channel);
             scope.SetExtra("message", message);
         });
-        _log.Error($"Failed to process. User: {user?.Id}, Guild: {guild?.Id}, Channel: {channel?.Id}.\n{response}");
+        Log.Error($"Failed to process. User: {user?.Id}, Guild: {guild?.Id}, Channel: {channel?.Id}.\n{response}");
         var stack = Environment.StackTrace;
         var embed = new EmbedBuilder()
         {
@@ -219,14 +253,15 @@ public class ErrorReportService : BaseService
             }
             catch (Exception ex)
             {
-                _log.Fatal(ex, $"Failed to report exception via SentrySdk");
+                Log.Fatal(ex, $"Failed to report exception via SentrySdk (Original Correlation Code: {errorReportBuilder.CorrelationCode})");
             }
             var msg = "Reported Exception";
             if (!string.IsNullOrEmpty(errorReportBuilder.Notes))
             {
                 msg += $": {errorReportBuilder.Notes}";
             }
-            _log.Error(errorReportBuilder.Exception, msg);
+            msg += "\nOriginal Correlation Code: " + errorReportBuilder.CorrelationCode;
+            Log.Error(errorReportBuilder.Exception, msg);
         }
 
         List<FileAttachment> attachments;
@@ -239,7 +274,7 @@ public class ErrorReportService : BaseService
         }
         catch (Exception ex)
         {
-            _log.Fatal(ex, $"Failed to generate attachments & embed");
+            Log.Fatal(ex, $"Failed to generate attachments and embed (Original Correlation Code: {errorReportBuilder.CorrelationCode})");
             return;
         }
         try
@@ -263,7 +298,7 @@ public class ErrorReportService : BaseService
         }
         catch (Exception ex)
         {
-            _log.Fatal(ex, $"Failed to report error to channel {_config.ErrorReporting.ChannelId} in guild {_config.ErrorReporting.GuildId}");
+            Log.Fatal(ex, $"Failed to report error to channel {_config.ErrorReporting.ChannelId} in guild {_config.ErrorReporting.GuildId} (Original Correlation Code: {errorReportBuilder.CorrelationCode})");
         }
     }
 
@@ -296,7 +331,7 @@ public class ErrorReportService : BaseService
                 }
             }
         });
-        _log.Error($"Exception Reported\n{notes}\n{exception}");
+        Log.Error($"Exception Reported\n{notes}\n{exception}");
 
         var stack = Environment.StackTrace;
         var exceptionContent = exception.ToString();
@@ -430,7 +465,7 @@ public class ErrorReportService : BaseService
         }
         catch (Exception ex)
         {
-            _log.Warn(ex, $"Failed to serialize {typeof(T)}");
+            Log.Warn(ex, $"Failed to serialize {typeof(T)}");
         }
         return result;
     }

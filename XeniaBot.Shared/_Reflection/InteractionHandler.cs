@@ -18,23 +18,22 @@ public class InteractionHandler
     private static readonly Logger Log = LogManager.GetLogger("Xenia." + nameof(InteractionHandler));
     private readonly InteractionService _interactionService;
     private readonly DiscordShardedClient _client;
-    private readonly CoreContext _coreContext;
     private readonly IServiceProvider _services;
     public InteractionHandler(IServiceProvider services)
     {
         _interactionService = services.GetRequiredService<InteractionService>();
         _client = services.GetRequiredService<DiscordShardedClient>();
-        _coreContext = services.GetRequiredService<CoreContext>();
         _services = services;
     }
 
     public async Task InitializeAsync()
     {
-        await _coreContext.RegisterModules(_interactionService, _services);
+        var callbacks = _services.GetRequiredService<InteractionHandlerCallbacks>();
+        await callbacks.RegisterModules(_interactionService, _services);
         await _interactionService.RegisterCommandsGloballyAsync(deleteMissing: true);
-        if (_coreContext.RegisterDeveloperModules != null)
+        if (callbacks.RegisterDeveloperModules != null)
         {
-            var devModules = await _coreContext.RegisterDeveloperModules(_interactionService, _services);
+            var devModules = await callbacks.RegisterDeveloperModules(_interactionService, _services);
             await _interactionService.AddModulesToGuildAsync(SharedGlobals.InternalGuildId, true, devModules);
         }
         
@@ -52,13 +51,41 @@ public class InteractionHandler
         Log.Debug($"Loaded [{_interactionService.Modules.Count}] modules\n" + string.Join("\n", lines));
         _client.ModalSubmitted += ModalSubmittedAsync;
         _client.ButtonExecuted += ButtonExecutedAsync;
+        _client.SlashCommandExecuted += ClientOnSlashCommandExecuted;
         _client.InteractionCreated += InteractionCreateAsync;
+    }
+
+    private async Task ClientOnSlashCommandExecuted(SocketSlashCommand interaction)
+    {
+        try
+        {
+            Log.Trace(FormatName(interaction));
+            var context = new ShardedInteractionContext<SocketSlashCommand>(
+                _client,
+                interaction);
+            var result = await _interactionService.ExecuteCommandAsync(
+                context,
+                _services);
+            if (result.Error != null)
+            {
+                Log.Warn(result.ErrorReason);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, $"Failed to handle interation {interaction.Id} invoked by user \"{interaction.User.GlobalName}\" ({interaction.User.Username}, {interaction.User.Id})");
+            SentrySdk.CaptureException(ex, scope =>
+            {
+                scope.SetInteractionInfo(interaction);
+            });
+        }
     }
 
     private async Task ButtonExecutedAsync(SocketMessageComponent interaction)
     {
         try
         {
+            Log.Trace(FormatName(interaction));
             var context = new ShardedInteractionContext<SocketMessageComponent>(
                 _client,
                 interaction);
@@ -84,6 +111,7 @@ public class InteractionHandler
     {
         try
         {
+            Log.Trace(FormatName(interaction));
             var context = new ShardedInteractionContext<SocketModal>(
                 _client,
                 interaction);
@@ -141,5 +169,18 @@ public class InteractionHandler
         }
 
         return sb.ToString();
+    }
+}
+
+public class InteractionHandlerCallbacks
+{
+    public CoreContextRegisterInteractionModulesDelegate RegisterModules { get; set; } = DefaultRegisterModules;
+    public CoreContextGetDeveloperModulesDelegate? RegisterDeveloperModules { get; set; }
+    private static async Task DefaultRegisterModules(InteractionService interactions, IServiceProvider services)
+    {
+        foreach (var item in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            await interactions.AddModulesAsync(item, services);
+        }
     }
 }

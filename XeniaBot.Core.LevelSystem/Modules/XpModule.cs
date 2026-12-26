@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using XeniaBot.Core.LevelSystem.Services;
 using XeniaBot.MongoData.Helpers;
@@ -20,15 +21,21 @@ namespace XeniaBot.Core.LevelSystem.Modules;
 [Group("xp", "Experience")]
 public class XpModule : InteractionModuleBase
 {
+    private readonly ErrorReportService _err;
     private readonly LevelSystemService _levelService;
     private readonly LevelMemberRepository _memberRepo;
     private readonly LevelSystemConfigRepository _levelConfigRepo;
     public XpModule(IServiceProvider services)
     {
+        _err = services.GetRequiredService<ErrorReportService>();
         _levelService = services.GetRequiredService<LevelSystemService>();
         _memberRepo = services.GetRequiredService<LevelMemberRepository>();
         _levelConfigRepo = services.GetRequiredService<LevelSystemConfigRepository>();
     }
+    
+    [UsedImplicitly]
+    [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
     [SlashCommand("profile", "See the amount of XP you have and what level you are")]
     public async Task Profile()
     {
@@ -95,8 +102,10 @@ public class XpModule : InteractionModuleBase
         embed.WithDescription(string.Join("\n", resultLines));
         return embed;
     }
-    
 
+    [UsedImplicitly]
+    [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
     [SlashCommand("leaderboard", "View this guild's XP Leaderboard")]
     public async Task Leaderboard()
     {
@@ -112,12 +121,19 @@ public class XpModule : InteractionModuleBase
                 .WithDescription($"Failed to generate server leaderboard\n```\n{ex.Message}\n```")
                 .WithColor(Color.Red);
             await Context.Interaction.RespondAsync(embed: embed.Build());
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithNotes("Failed to generate server leaderboard")
+                    .WithContext(Context));
         }
     }
 
-    [SlashCommand("reward-reload", "Re-grant level-up rewards to members.")]
+    [UsedImplicitly]
+    [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
     [RequireUserPermission(GuildPermission.ManageGuild)]
+    [SlashCommand("reward-reload", "Re-grant level-up rewards to members.")]
     public async Task RewardReload()
     {
         var startTimestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -135,7 +151,11 @@ public class XpModule : InteractionModuleBase
                     .WithDescription($"Failed to re-grant guild members.\n```\n{ex.Message}\n```")
                     .WithColor(Color.Red);
                 await Context.Interaction.FollowupAsync(embed: embed.Build());
-                await DiscordHelper.ReportError(ex, Context);
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes("Failed to reload rewards in Guild " + Context.Guild.Id)
+                        .WithContext(Context));
                 return;
             }
             
@@ -152,12 +172,19 @@ public class XpModule : InteractionModuleBase
                 .WithDescription($"Failed to run command.\n```\n{ex.Message}\n```")
                 .WithColor(Color.Red);
             await Context.Interaction.FollowupAsync(embed: embed.Build());
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithNotes("Failed to reload rewards in Guild " + Context.Guild.Id)
+                    .WithContext(Context));
         }
     }
 
-    [SlashCommand("setchannel", "Set Log Channel")]
+    [UsedImplicitly]
+    [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
     [RequireUserPermission(GuildPermission.ManageGuild)]
+    [SlashCommand("setchannel", "Set Log Channel")]
     public async Task SetLogChannel(
         [ChannelTypes(ChannelType.Text)] ITextChannel logChannel)
     {
@@ -180,21 +207,28 @@ public class XpModule : InteractionModuleBase
                     .WithCurrentTimestamp()
                     .Build());
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
             await FollowupAsync(
                 embed: new EmbedBuilder()
                     .WithTitle("Xp System - Set Log Channel")
-                    .WithDescription($"Failed to update channel. `{e.Message}`")
+                    .WithDescription($"Failed to update channel. `{ex.Message}`")
                     .WithColor(Color.Red)
                     .WithCurrentTimestamp()
                     .Build());
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithNotes("Failed to update log channel in Guild " + Context.Guild.Id)
+                    .WithContext(Context));
         }
     }
 
-    [SlashCommand("enable", "Enable xp system")]
+    [UsedImplicitly]
+    [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
     [RequireUserPermission(GuildPermission.ManageGuild)]
+    [SlashCommand("enable", "Enable xp system")]
     public async Task Enable()
     {
         await DeferAsync();
@@ -210,22 +244,26 @@ public class XpModule : InteractionModuleBase
             await _levelConfigRepo.Set(model);
             await FollowupAsync(
                 embed: new EmbedBuilder()
-                    .WithTitle("Xp System - Show Level Up Message")
-                    .WithDescription($"Enabled. All messages from now on will count towards your total XP")
+                    .WithTitle("Xp System - Enable Module")
+                    .WithDescription("Successfully enabled!\nAll messages from now on will count towards your total XP.")
                     .WithColor(Color.Green)
                     .WithCurrentTimestamp()
                     .Build());
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
             await FollowupAsync(
                 embed: new EmbedBuilder()
-                    .WithTitle("Xp System - Show Level Up Message")
-                    .WithDescription($"Failed to update data. `{e.Message}`")
+                    .WithTitle("Xp System - Enable Module")
+                    .WithDescription("Failed to enable XP Module!\n\nThis error has been reported to the developers. If you keep on encountering this error, please create an issue (link can be found with the `/info` command)")
                     .WithColor(Color.Red)
                     .WithCurrentTimestamp()
                     .Build());
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithNotes("Failed to enable XP Module in Guild " + Context.Guild.Id)
+                    .WithContext(Context));
         }
     }
     public static string[] RankText => new []
@@ -242,8 +280,9 @@ public class XpModule : InteractionModuleBase
         ":keycap_ten:"  
     };
     
-    [SlashCommand("leaderboard-global", "List the global leaderboard (top 10)")]
+    [UsedImplicitly]
     [RequireDeveloper]
+    [SlashCommand("leaderboard-global", "List the global leaderboard (top 10)")]
     public async Task GlobalLeaderboard()
     {
         if (CoreContext.Instance?.Config.Data.UserWhitelist.Contains(Context.User.Id) != true)
@@ -272,8 +311,11 @@ public class XpModule : InteractionModuleBase
         }
     }
 
-    [SlashCommand("disable", "Disable xp system")]
+    [UsedImplicitly]
+    [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
     [RequireUserPermission(GuildPermission.ManageGuild)]
+    [SlashCommand("disable", "Disable xp system")]
     public async Task Disable()
     {
         await DeferAsync();
@@ -290,26 +332,33 @@ public class XpModule : InteractionModuleBase
             await FollowupAsync(
                 embed: new EmbedBuilder()
                     .WithTitle("Xp System")
-                    .WithDescription($"Now Disabled")
+                    .WithDescription("Successfully disabled module.\n\nNo data has been deleted, but new messages from now on will no longer contribute to a users XP.")
                     .WithColor(Color.Green)
                     .WithCurrentTimestamp()
                     .Build());
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
             await FollowupAsync(
                 embed: new EmbedBuilder()
-                    .WithTitle("Xp System - Show Level Up Message")
-                    .WithDescription($"Failed to update data. `{e.Message}`")
+                    .WithTitle("Xp System")
+                    .WithDescription($"Failed to disable module! `{ex.Message}`")
                     .WithColor(Color.Red)
                     .WithCurrentTimestamp()
                     .Build());
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithNotes("Failed to disable XP Module in Guild " + Context.Guild.Id)
+                    .WithContext(Context));
         }
     }
 
-    [SlashCommand("silence", "Disable or enable level-up notifications.")]
+    [UsedImplicitly]
+    [RegisterDBLCommand]
+    [CommandContextType(InteractionContextType.Guild)]
     [RequireUserPermission(GuildPermission.ManageGuild)]
+    [SlashCommand("silence", "Disable or enable level-up notifications.")]
     public async Task Silence(bool value)
     {
         await DeferAsync();
@@ -330,14 +379,18 @@ public class XpModule : InteractionModuleBase
             await FollowupAsync(
                 embed: embed.WithDescription(value ? "Level Up notifications *will now be shown*" : "Level Up Notifications *will be hidden*").Build());
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
             await FollowupAsync(
                 embed: embed
-                    .WithDescription($"Failed to update data. `{e.Message}`")
+                    .WithDescription($"Failed to enable/disable level-up messages!\n\nThis error has been reported to the developers. If this continues happening, please raise an issue on the Xenia Bot Github repository. (linked in the `/info` command)")
                     .WithColor(Color.Red)
                     .Build());
-            await DiscordHelper.ReportError(e, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithNotes("Failed to silence level-up messages for XP Module in Guild " + Context.Guild.Id)
+                    .WithContext(Context));
         }
     }
 }

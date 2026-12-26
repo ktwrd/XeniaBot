@@ -17,7 +17,7 @@ namespace XeniaDiscord.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "discord_snapshot_source", new[] { "unknown", "member_joined", "member_updated", "user_updated", "user_left", "user_banned", "user_unbanned", "role_created", "role_updated", "role_deleted", "joined_guild", "left_guild", "guild_updated", "admin_task" });

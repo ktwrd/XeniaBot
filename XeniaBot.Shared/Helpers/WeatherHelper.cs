@@ -32,10 +32,10 @@ namespace XeniaBot.Shared.Helpers
             content += error.Code switch
             {
                 1003 or 1006 => $"Location not found ({error.Code})",
-                1008 => $"API key cannot fetch historical data.",
-                2006 => $"API Key is invalid",
-                2009 => $"API key does not have access to this resource.",
-                9999 => $"Internal application error from weatherapi.com",
+                1008 => "API key cannot fetch historical data.",
+                2006 => "API Key is invalid",
+                2009 => "API key does not have access to this resource.",
+                9999 => "Internal application error from weatherapi.com",
                 _ => error.Message
             };
             return content;
@@ -55,27 +55,27 @@ namespace XeniaBot.Shared.Helpers
             {
                 return new ValidateResponseResult(false, "Invalid response from server (null)");
             }
-            else if (result.Error != null)
+            if (result.Error != null)
             {
                 return new ValidateResponseResult(false, FetchErrorDescription(result.Error), result.Error.Code);
             }
-            else if (result.Current == null && matchCurrent)
+            if (result.Current == null && matchCurrent)
             {
                 return new ValidateResponseResult(false, "Current weather data missing");
             }
-            else if (result.Location == null && matchLocation)
+            if (result.Location == null && matchLocation)
             {
                 return new ValidateResponseResult(false, "Location data missing");
             }
-            else if (result.Forecast == null && matchForecast)
+            if (result.Forecast == null && matchForecast)
             {
                 return new ValidateResponseResult(false, "Forecast data missing");
             }
-            else if (result.Alert == null && matchAlerts)
+            if (result.Alert == null && matchAlerts)
             {
                 return new ValidateResponseResult(false, "Weather Alerts missing");
             }
-            else if (result.Astronomy == null && matchAstro)
+            if (result.Astronomy == null && matchAstro)
             {
                 return new ValidateResponseResult(false, "Astronomy data missing");
             }

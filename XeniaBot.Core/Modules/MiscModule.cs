@@ -23,6 +23,7 @@ public class MiscModule : InteractionModuleBase
     private readonly ProgramDetails _details;
     private readonly PrometheusService _prometheus;
     private readonly ErrorReportService _error;
+    private readonly XeniaEmbedFactory _embedFactory;
     public MiscModule(IServiceProvider services)
     {
         _client = services.GetRequiredService<DiscordShardedClient>();
@@ -30,6 +31,7 @@ public class MiscModule : InteractionModuleBase
         _details = services.GetRequiredService<ProgramDetails>();
         _prometheus = services.GetRequiredService<PrometheusService>();
         _error = services.GetRequiredService<ErrorReportService>();
+        _embedFactory = services.GetRequiredService<XeniaEmbedFactory>();
     }
 
     [SlashCommand("info", "Information about Xenia")]
@@ -38,7 +40,7 @@ public class MiscModule : InteractionModuleBase
     public async Task Info()
     {
         var urlDashboard = _config.HasDashboard ? "\n[Dashboard](" + _config.DashboardUrl + ")" : string.Empty;
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithDescription(string.Join(" ",
                 "Heya I'm Xenia, a general-purpose Discord Bot made by [kate](https://kate.pet).",
                 "If you're having any issues with using Xenia, don't hesitate to open a [Git Issue](https://github.com/ktwrd/XeniaBot/issues)."
@@ -47,7 +49,7 @@ public class MiscModule : InteractionModuleBase
                 "```",
                 $"Guilds:     {_client.Guilds.Count}",
                 $"Latency:    {_client.Latency}ms",
-                $"Uptime:     {DiscordHelper.GetUptimeString()}",
+                $"Uptime:     {_details.FormatUptime()}",
                 $"Version:    {_details.Version}",
                 $"Build Date: {_details.VersionDate}",
                 "```"
@@ -92,7 +94,7 @@ public class MiscModule : InteractionModuleBase
             await Context.Interaction.FollowupAsync("You do not have permission to access this command");
             return;
         }
-        var embed = DiscordHelper.BaseEmbed()
+        var embed = _embedFactory.CreateEmbed()
             .WithTitle("Reload Prometheus Metrics");
         
         if (!_config.Prometheus.Enable)
@@ -125,14 +127,12 @@ public class MiscModule : InteractionModuleBase
     [UsedImplicitly]
     public async Task Invite()
     {
-        var inviteLink =
-            $"https://discord.com/oauth2/authorize?client_id={Context.Client.CurrentUser.Id}&scope=bot&permissions={_config.InvitePermissions}";
-        await Context.Interaction.RespondAsync(embed: DiscordHelper.BaseEmbed()
+        var inviteLink = $"https://discord.com/oauth2/authorize?client_id={Context.Client.CurrentUser.Id}&scope=bot&permissions={_config.InvitePermissions}";
+        await Context.Interaction.RespondAsync(embed: _embedFactory.CreateEmbed()
             .WithUrl(inviteLink)
             .WithTitle("Invite Xenia")
             .WithColor(Color.DarkGreen)
-            .WithDescription(
-                "To invite Xenia to your own server, click on the \"Invite Xenia\" link and it should take you to Discord's Website to invite Xenia to any of your servers!")
+            .WithDescription("To invite Xenia to your own server, click on the \"Invite Xenia\" link and it should take you to Discord's Website to invite Xenia to any of your servers!")
             .Build());
     }
 
@@ -163,25 +163,32 @@ public class MiscModule : InteractionModuleBase
         {
             await DeferAsync();   
             var client = new HttpClient();
-            client.DefaultRequestHeaders.Add("User-Agent", $"Xenia Bot (https://github.com/ktwrd/xeniabot)");
+            client.DefaultRequestHeaders.Add("User-Agent", "Xenia Bot (https://github.com/ktwrd/xeniabot)");
             client.DefaultRequestHeaders.Add("Accept", "application/json");
             var response = await client.GetAsync("https://icanhazdadjoke.com/");
             var text = response.Content.ReadAsStringAsync().Result;
-            var deser = JObject.Parse(text);
-            if (deser?.TryGetValue("joke", out var jokeValue) ?? false && jokeValue != null)
+            var data = JObject.Parse(text);
+            if (data?.TryGetValue("joke", out var jokeValue) ?? false && jokeValue != null)
             {
                 await FollowupAsync(jokeValue.ToString());
             }
             else
             {
-                await FollowupAsync("`Failed to get dad joke ;w;`");
-                await _error.ReportError(response, Context);
+                await FollowupAsync("Failed to fetch data! This error has been reported to the developers.");
+                await _error.Submit(
+                    new ErrorReportBuilder()
+                        .WithContext(Context)
+                        .WithHttpResponseMessage(response)
+                        .WithHttpResponseText(text));
             }
         }
         catch (Exception ex)
         {
-            await FollowupAsync($"`Failed to get dad joke ;w; ({ex.Message})`");
-            await _error.ReportError(ex, Context);
+            await FollowupAsync("Failed to fetch data! This error has been reported to the developers.");
+            await _error.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
         }
     }
 }

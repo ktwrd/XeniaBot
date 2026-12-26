@@ -232,47 +232,43 @@ public class DiscordService
     #region Thread - Sanity Check
     private void CreateLatencySanityCheckThread()
     {
-        new Thread(() =>
-        {
-            try
-            {
-                LatencySanityCheckThread();
-            }
-            catch (Exception ex)
-            {
-                Log.Fatal(ex, $"Failed to run {nameof(LatencySanityCheckThread)}");
-                CreateLatencySanityCheckThread();
-            }
-        })
-        {
-            Name = $"{nameof(DiscordService)}.{nameof(LatencySanityCheckThread)}"
-        }.Start();
+        Task.Factory.StartNew(
+            LatencySanityCheckThread,
+            TaskCreationOptions.LongRunning);
     }
 
     private void LatencySanityCheckThread()
     {
-        Log.Info("Created thread");
-        while (true)
+        try
         {
-            if (!_readyAt.HasValue || !_latencyLastUpdated.HasValue)
+            Log.Info("Created thread");
+            while (true)
             {
-                Thread.Sleep(1_000);
-                continue;
-            }
-            if (_latencyLastUpdated.Value - _readyAt.Value < TimeSpan.FromMinutes(5))
-            {
-                Thread.Sleep(60_000);
-                continue;
-            }
-            var now = DateTimeOffset.UtcNow;
-            var delta = now > _latencyLastUpdated
-                ? now - _latencyLastUpdated
-                : _latencyLastUpdated - now;
-            if (delta < TimeSpan.FromMinutes(5)) continue;
+                if (!_readyAt.HasValue || !_latencyLastUpdated.HasValue)
+                {
+                    Thread.Sleep(1_000);
+                    continue;
+                }
+                if (_latencyLastUpdated.Value - _readyAt.Value < TimeSpan.FromMinutes(5))
+                {
+                    Thread.Sleep(60_000);
+                    continue;
+                }
+                var now = DateTimeOffset.UtcNow;
+                var delta = now > _latencyLastUpdated
+                    ? now - _latencyLastUpdated
+                    : _latencyLastUpdated - now;
+                if (delta < TimeSpan.FromMinutes(5)) continue;
             
-            Log.Fatal("Latency was last updated >=5min ago!!! Aborting process so it can be automatically restarted by docker");
-            Environment.Exit(0);
-            return;
+                Log.Fatal("Latency was last updated >=5min ago!!! Aborting process so it can be automatically restarted by docker");
+                Environment.Exit(0);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, $"Failed to run {nameof(LatencySanityCheckThread)}");
+            CreateLatencySanityCheckThread();
         }
     }
     #endregion

@@ -3,16 +3,30 @@ using Discord.Commands;
 using Sentry;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json.Serialization;
 using Humanizer;
 
 namespace XeniaBot.Shared.Services;
 
 public class ErrorReportBuilder
 {
+    public ErrorReportBuilder()
+        : this(Guid.CreateVersion7())
+    {
+    }
+    
+    [JsonConstructor]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public ErrorReportBuilder(Guid correlationCode)
+    {
+        CorrelationCode = correlationCode;
+    }
+    public Guid CorrelationCode { get; }
     private string? _exceptionJson;
     private HttpResponseMessage? _httpResponseMessage;
     private string? _httpResponseText;
@@ -81,6 +95,7 @@ public class ErrorReportBuilder
         var embed = new EmbedBuilder()
             .WithTitle("Exception Caught")
             .WithColor(Color.Red)
+            .WithFooter("Correlation Code: " + CorrelationCode)
             .WithCurrentTimestamp();
 
         Notes ??= Notes?.Trim();

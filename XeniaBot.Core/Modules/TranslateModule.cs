@@ -9,15 +9,19 @@ using XeniaBot.Core.Helpers;
 using XeniaBot.Core.Services.Wrappers;
 using XeniaBot.Shared;
 using XeniaBot.Shared.Helpers;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Modules;
 
 public class TranslateModule : InteractionModuleBase
 {
+
+    private readonly ErrorReportService _err;
     private readonly GoogleTranslateService _service;
 
     public TranslateModule(IServiceProvider services)
     {
+        _err = services.GetRequiredService<ErrorReportService>();
         _service = services.GetRequiredService<GoogleTranslateService>();
     }
     
@@ -51,7 +55,10 @@ public class TranslateModule : InteractionModuleBase
                 Color = new Color(255, 0 ,0)
             };
             await ExceptionHelper.RetryOnTimedOut(async () => await FollowupAsync(embed: failEmbed.Build()));
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
             return;
         }
 

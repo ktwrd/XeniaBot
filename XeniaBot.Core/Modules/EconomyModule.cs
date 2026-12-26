@@ -2,29 +2,37 @@
 using System.Threading.Tasks;
 using Discord;
 using Discord.Interactions;
+using Microsoft.Extensions.DependencyInjection;
 using XeniaBot.Core.Helpers;
 using XeniaBot.MongoData.Models;
 using XeniaBot.MongoData.Repositories;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Modules;
 
 [Group("economy", "Economy module. Money and stuff!")]
 public class EconomyModule : InteractionModuleBase
 {
+    private readonly ErrorReportService _err;
+    private readonly EconomyProfileRepository _profileRepo;
+
+    public EconomyModule(IServiceProvider services)
+    {
+        _err = services.GetRequiredService<ErrorReportService>();
+        _profileRepo = services.GetRequiredService<EconomyProfileRepository>();
+    }
+    
     [SlashCommand("daily", "Get daily reward")]
     public async Task Daily()
     {
         var embed = new EmbedBuilder()
             .WithTitle("Economy - Daily")
             .WithCurrentTimestamp();
-        var controller = Program.Core.GetRequiredService<EconomyProfileRepository>();
 
         EconProfileModel? data = null;
         try
         {
-            if (controller == null)
-                throw new InvalidOperationException("EconomyProfileRepository is null");
-            data = await controller.Get(Context.User.Id, Context.Guild.Id)
+            data = await _profileRepo.Get(Context.User.Id, Context.Guild.Id)
                ?? new EconProfileModel()
                {
                    UserId = Context.User.Id,
@@ -41,7 +49,10 @@ public class EconomyModule : InteractionModuleBase
             embed.WithDescription($"Failed to read data!\n```\n{ex.Message}\n```")
                 .WithColor(Color.Red);
             await Context.Interaction.RespondAsync(embed: embed.Build(), ephemeral: true);
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
             return;
         }
         
@@ -74,7 +85,7 @@ public class EconomyModule : InteractionModuleBase
             var inc = new Random().Next(10, 30);
             data.Coins += inc;
             data.LastDailyTimestamp = currentTimestamp;
-            await controller.Set(data);
+            await _profileRepo.Set(data);
 
             embed.WithDescription($"You gained `{inc}` coins!")
                 .AddField("Current Balance", $"`{data.Coins} coins`");
@@ -85,7 +96,10 @@ public class EconomyModule : InteractionModuleBase
             embed.WithDescription($"Failed to save data!\n```\n{ex.Message}\n```")
                 .WithColor(Color.Red);
             await Context.Interaction.RespondAsync(embed: embed.Build(), ephemeral: true);
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
             return;
         }
     }
@@ -96,14 +110,10 @@ public class EconomyModule : InteractionModuleBase
         var embed = new EmbedBuilder()
             .WithTitle("Economy - Balance")
             .WithCurrentTimestamp();
-        var controller = Program.Core.GetRequiredService<EconomyProfileRepository>();
-
+        
         try
         {
-            if (controller == null)
-                throw new InvalidOperationException("EconomyProfileRepository is null");
-
-            var data = await controller.Get(Context.User.Id, Context.Guild.Id)
+            var data = await _profileRepo.Get(Context.User.Id, Context.Guild.Id)
                ?? new EconProfileModel()
                {
                    UserId = Context.User.Id,
@@ -119,7 +129,10 @@ public class EconomyModule : InteractionModuleBase
             embed.WithDescription($"Failed to read data!\n```\n{ex.Message}\n```")
                 .WithColor(Color.Red);
             await Context.Interaction.RespondAsync(embed: embed.Build(), ephemeral: true);
-            await DiscordHelper.ReportError(ex, Context);
+            await _err.Submit(
+                new ErrorReportBuilder()
+                    .WithException(ex)
+                    .WithContext(Context));
         }
     }
 }

@@ -18,6 +18,7 @@ using XeniaBot.DiscordCache.Models;
 using XeniaBot.MongoData.Repositories;
 using XeniaBot.Shared;
 using XeniaBot.Shared.Helpers;
+using XeniaBot.Shared.Services;
 
 namespace XeniaBot.Core.Services.Wrappers;
 
@@ -37,11 +38,14 @@ public class DiscordCacheService : BaseService
     public DiscordCacheGenericRepository<CacheTextChannelModel> CacheTextChannelConfig { get; }
     private readonly UserConfigRepository _userConfig;
     private readonly DiscordShardedClient _client;
+    private readonly ErrorReportService _err;
     public DiscordCacheService(IServiceProvider services)
         : base(services)
     {
         _userConfig = services.GetRequiredService<UserConfigRepository>();
         _client = services.GetRequiredService<DiscordShardedClient>();
+        _err = services.GetRequiredService<ErrorReportService>();
+        
         CacheMessageConfig = new DiscordCacheGenericRepository<CacheMessageModel>(CacheMessageModel.CollectionName, services);
         CacheUserConfig = new DiscordCacheGenericRepository<CacheUserModel>(CacheUserModel.CollectionName, services);
         CacheGuildMemberConfig =
@@ -77,53 +81,46 @@ public class DiscordCacheService : BaseService
         return Task.CompletedTask;
     }
 
-    public event MessageDiffDelegate MessageChange;
-    public event UserDiffDelegate UserChange;
-    public event GuildMemberDiffDelegate GuildMemberChange;
-    public event GuildDiffDelegate GuildChange;
-    public event ChannelDiffDelegate ChannelChange;
+    public event MessageDiffDelegate? MessageChange;
+    public event UserDiffDelegate? UserChange;
+    public event GuildMemberDiffDelegate? GuildMemberChange;
+    public event GuildDiffDelegate? GuildChange;
+    public event ChannelDiffDelegate? ChannelChange;
     private void OnMessageChange(MessageChangeType type, CacheMessageModel current, CacheMessageModel? previous)
     {
-        if (MessageChange != null)
-        {
-            MessageChange?.Invoke(type, current, previous);
-        }
+        MessageChange?.Invoke(type, current, previous);
     }
 
-    private void OnUserChange(CacheChangeType type, CacheUserModel current, CacheUserModel? previous)
+    private void OnUserChange(
+        CacheChangeType type,
+        CacheUserModel current,
+        CacheUserModel? previous)
     {
-        if (UserChange != null)
-        {
-            UserChange?.Invoke(type, current, previous);
-        }
+        UserChange?.Invoke(type, current, previous);
     }
 
-    private void OnGuildMemberChange(CacheChangeType type,
+    private void OnGuildMemberChange(
+        CacheChangeType type,
         CacheGuildMemberModel current,
         CacheGuildMemberModel? previous)
     {
-        if (GuildMemberChange != null)
-        {
-            GuildMemberChange?.Invoke(type, current, previous);
-        }
+        GuildMemberChange?.Invoke(type, current, previous);
     }
 
-    private void OnGuildChange(CacheChangeType type,
+    private void OnGuildChange(
+        CacheChangeType type,
         CacheGuildModel current,
         CacheGuildModel? previous)
     {
-        if (GuildChange != null)
-        {
-            GuildChange?.Invoke(type, current, previous);
-        }
+        GuildChange?.Invoke(type, current, previous);
     }
 
-    private void OnChannelChange(CacheChangeType type,
+    private void OnChannelChange(
+        CacheChangeType type,
         CacheGuildChannelModel current,
         CacheGuildChannelModel? previous)
     {
-        if (ChannelChange != null)
-            ChannelChange?.Invoke(type, current, previous);
+        ChannelChange?.Invoke(type, current, previous);
     }
 
     private async Task _client_UserUpdated(SocketUser previous, SocketUser current)
@@ -150,19 +147,21 @@ public class DiscordCacheService : BaseService
             {
                 var oldJson = JsonSerializer.Serialize(previous, SerializerOptions);
                 var newJson = JsonSerializer.Serialize(current, SerializerOptions);
-                await DiscordHelper.ReportError(ex, string.Join("\n",
-                    $"Failed to run DiscordCacheService._client_UserUpdated",
-                        "```",
-                        $"Id: {current?.Id}",
-                        $"Display Name: {current?.GlobalName}",
-                        $"Username: {current?.Username}",
-                        $"Created At: {current?.CreatedAt}",
-                        "```"),
-                    new Dictionary<string, string>()
-                    {
-                        {"old.json", oldJson ?? "" },
-                        {"new.json", newJson ?? "" }
-                    });
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes(
+                            string.Join(
+                                "\n",
+                                "Failed to run DiscordCacheService._client_UserUpdated",
+                                "```",
+                                $"Id: {current?.Id}",
+                                $"Display Name: {current?.GlobalName}",
+                                $"Username: {current?.Username}",
+                                $"Created At: {current?.CreatedAt}",
+                                "```"))
+                        .AddSerializedAttachment("old.json", oldJson ?? "{}")
+                        .AddSerializedAttachment("new.json", newJson ?? "{}"));
             }
             catch (Exception iex)
             {
@@ -190,20 +189,21 @@ public class DiscordCacheService : BaseService
             {
                 var oldJson = JsonSerializer.Serialize(previous, SerializerOptions);
                 var newJson = JsonSerializer.Serialize(current, SerializerOptions);
-                await DiscordHelper.ReportError(ex,
-                    string.Join("\n",
-                    "Failed to run DiscordCacheService._client_GuildUpdated",
-                        "```",
-                        $"Id: {current?.Id}",
-                        $"Name: {current?.Name}",
-                        $"Created At: {current?.CreatedAt}",
-                        $"Owner: {current?.Owner?.DisplayName} ({current?.Owner?.Username}, {current?.Owner?.Id})",
-                        "```"),
-                    new Dictionary<string, string>()
-                    {
-                        {"old.json", oldJson ?? "" },
-                        {"new.json", newJson ?? "" }
-                    });
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes(
+                            string.Join(
+                                "\n",
+                                "Failed to run DiscordCacheService._client_GuildUpdated",
+                                "```",
+                                $"Id: {current?.Id}",
+                                $"Name: {current?.Name}",
+                                $"Created At: {current?.CreatedAt}",
+                                $"Owner: {current?.Owner?.DisplayName} ({current?.Owner?.Username}, {current?.Owner?.Id})",
+                                "```"))
+                        .AddSerializedAttachment("old.json", oldJson ?? "{}")
+                        .AddSerializedAttachment("new.json", newJson ?? "{}"));
             }
             catch (Exception iex)
             {
@@ -230,19 +230,20 @@ public class DiscordCacheService : BaseService
             try
             {
                 var newJson = SerializeJsonSafe(current);
-                await DiscordHelper.ReportError(ex,
-                    string.Join("\n",
-                        $"Failed to run DiscordCacheService._client_GuildJoined",
-                        "```",
-                        $"Id: {current?.Id}",
-                        $"Name: {current?.Name}",
-                        $"Created At: {current?.CreatedAt}",
-                        $"Owner: {current?.Owner?.DisplayName} ({current?.Owner?.Username}, {current?.Owner?.Id})",
-                        "```"),
-                    new Dictionary<string, string>()
-                    {
-                        {"new.json", newJson ?? "" }
-                    });
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes(
+                            string.Join(
+                                "\n",
+                                "Failed to run DiscordCacheService._client_GuildJoined",
+                                "```",
+                                $"Id: {current?.Id}",
+                                $"Name: {current?.Name}",
+                                $"Created At: {current?.CreatedAt}",
+                                $"Owner: {current?.Owner?.DisplayName} ({current?.Owner?.Username}, {current?.Owner?.Id})",
+                                "```"))
+                        .AddSerializedAttachment("new.json", newJson ?? "{}"));
             }
             catch (Exception iex)
             {
@@ -273,7 +274,7 @@ public class DiscordCacheService : BaseService
             IncludeFields = true,
             WriteIndented = true,
             ReferenceHandler = ReferenceHandler.Preserve,
-            MaxDepth = 12,
+            MaxDepth = 4,
         };
 
     /// <summary>
@@ -306,18 +307,19 @@ public class DiscordCacheService : BaseService
             {
                 var oldJson = JsonSerializer.Serialize(oldMember.Value, SerializerOptions);
                 var newJson = JsonSerializer.Serialize(newMember, SerializerOptions);
-                await DiscordHelper.ReportError(ex,
-                    string.Join("\n",
-                        $"Failed to run DiscordCacheService._client_GuildMemberUpdated ({oldMember.Id} in {newMember?.Guild.Id})\n",
-                        "```",
-                        $"Guild: {newMember?.Guild.Name} ({newMember?.Guild.Id})",
-                        $"User: {newMember?.DisplayName} ({newMember?.Username}, {newMember?.Id})"
-                        ),
-                    new Dictionary<string, string>()
-                    {
-                        {"old.json", oldJson },
-                        {"new.json", newJson }
-                    });
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes(
+                            string.Join(
+                                "\n",
+                                $"Failed to run DiscordCacheService._client_GuildMemberUpdated ({oldMember.Id} in {newMember?.Guild.Id})\n",
+                                "```",
+                                $"Guild: {newMember?.Guild.Name} ({newMember?.Guild.Id})",
+                                $"User: {newMember?.DisplayName} ({newMember?.Username}, {newMember?.Id})",
+                                "```"))
+                        .AddSerializedAttachment("old.json", oldJson ?? "{}")
+                        .AddSerializedAttachment("new.json", newJson ?? "{}"));
             }
             catch (Exception iex)
             {
@@ -365,16 +367,18 @@ public class DiscordCacheService : BaseService
                                     _log.Warn(xie, $"can't even do DictionarySerialize");
                                 }
                             }
-                            await DiscordHelper.ReportError(ex, string.Join("\n",
-                                $"Failed to process forum channel in DiscordCacheService._client_ChannelUpdated",
-                                    "```",
-                                    $"Channel: {guildChannel.Name} ({guildChannel.Id})",
-                                    $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
-                                    "```"),
-                                new Dictionary<string, string>()
-                                {
-                                    {"channel.json", channelJson ?? "" }
-                                });
+                            await _err.Submit(
+                                new ErrorReportBuilder()
+                                    .WithException(ex)
+                                    .WithNotes(
+                                        string.Join(
+                                            "\n",
+                                            "Failed to process forum channel in DiscordCacheService._client_ChannelUpdated",
+                                            "```",
+                                            $"Channel: {guildChannel.Name} ({guildChannel.Id})",
+                                            $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
+                                            "```"))
+                                    .AddSerializedAttachment("channel.json", channelJson ?? "{}"));
                         }
                         catch (Exception iex)
                         {
@@ -413,16 +417,18 @@ public class DiscordCacheService : BaseService
                                     _log.Warn(xie, $"can't even do DictionarySerialize");
                                 }
                             }
-                            await DiscordHelper.ReportError(ex, string.Join("\n",
-                                $"Failed to process voice channel in DiscordCacheService._client_ChannelUpdated",
-                                    "```",
-                                    $"Channel: {guildChannel.Name} ({guildChannel.Id})",
-                                    $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
-                                    "```"),
-                                new Dictionary<string, string>()
-                                {
-                                    {"channel.json", channelJson ?? "" }
-                                });
+                            await _err.Submit(
+                                new ErrorReportBuilder()
+                                    .WithException(ex)
+                                    .WithNotes(
+                                        string.Join(
+                                            "\n",
+                                            $"Failed to process voice channel in DiscordCacheService._client_ChannelUpdated",
+                                            "```",
+                                            $"Channel: {guildChannel.Name} ({guildChannel.Id})",
+                                            $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
+                                            "```"))
+                                    .AddSerializedAttachment("channel.json", channelJson ?? "{}"));
                         }
                         catch (Exception iex)
                         {
@@ -461,16 +467,18 @@ public class DiscordCacheService : BaseService
                                     _log.Warn(xie, $"can't even do DictionarySerialize");
                                 }
                             }
-                            await DiscordHelper.ReportError(ex, string.Join("\n",
-                                $"Failed to process text channel in DiscordCacheService._client_ChannelUpdated",
-                                    "```",
-                                    $"Channel: {guildChannel.Name} ({guildChannel.Id})",
-                                    $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
-                                    "```"),
-                                new Dictionary<string, string>()
-                                {
-                                    {"channel.json", channelJson ?? "" }
-                                });
+                            await _err.Submit(
+                                new ErrorReportBuilder()
+                                    .WithException(ex)
+                                    .WithNotes(
+                                        string.Join(
+                                            "\n",
+                                            $"Failed to process text channel in DiscordCacheService._client_ChannelUpdated",
+                                            "```",
+                                            $"Channel: {guildChannel.Name} ({guildChannel.Id})",
+                                            $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
+                                            "```"))
+                                    .AddSerializedAttachment("channel.json", channelJson ?? "{}"));
                         }
                         catch (Exception iex)
                         {
@@ -521,16 +529,18 @@ public class DiscordCacheService : BaseService
                                     _log.Warn(xie, "can't even do DictionarySerialize");
                                 }
                             }
-                            await DiscordHelper.ReportError(ex, string.Join("\n",
-                                $"Failed to process forum channel in DiscordCacheService._client_ChannelCreated",
-                                    "```",
-                                    $"Channel: {guildChannel.Name} ({guildChannel.Id})",
-                                    $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
-                                    "```"),
-                                new Dictionary<string, string>()
-                                {
-                                    {"channel.json", channelJson ?? "" }
-                                });
+                            await _err.Submit(
+                                new ErrorReportBuilder()
+                                    .WithException(ex)
+                                    .WithNotes(
+                                        string.Join(
+                                            "\n",
+                                            $"Failed to process forum channel in DiscordCacheService._client_ChannelCreated",
+                                            "```",
+                                            $"Channel: {guildChannel.Name} ({guildChannel.Id})",
+                                            $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
+                                            "```"))
+                                    .AddSerializedAttachment("channel.json", channelJson ?? "{}"));
                         }
                         catch (Exception iex)
                         {
@@ -569,17 +579,18 @@ public class DiscordCacheService : BaseService
                                     _log.Warn(xie, $"can't even do DictionarySerialize");
                                 }
                             }
-                            await DiscordHelper.ReportError(ex,
-                                string.Join("\n",
-                                $"Failed to process voice channel in DiscordCacheService._client_ChannelCreated ({guildChannel.Id})",
-                                    "```",
-                                    $"Channel: {guildChannel.Name} ({guildChannel.Id})",
-                                    $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
-                                    "```"),
-                                new Dictionary<string, string>()
-                                {
-                                    {"channel.json", channelJson ?? "" }
-                                });
+                            await _err.Submit(
+                                new ErrorReportBuilder()
+                                    .WithException(ex)
+                                    .WithNotes(
+                                        string.Join(
+                                            "\n",
+                                            $"Failed to process voice channel in DiscordCacheService._client_ChannelCreated ({guildChannel.Id})",
+                                            "```",
+                                            $"Channel: {guildChannel.Name} ({guildChannel.Id})",
+                                            $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
+                                            "```"))
+                                    .AddSerializedAttachment("channel.json", channelJson ?? "{}"));
                         }
                         catch (Exception iex)
                         {
@@ -618,17 +629,18 @@ public class DiscordCacheService : BaseService
                                     _log.Warn(xie, "can't even do DictionarySerialize");
                                 }
                             }
-                            await DiscordHelper.ReportError(ex,
-                                string.Join("\n",
-                                    $"Failed to process text channel in DiscordCacheService._client_ChannelCreated ({guildChannel.Id})",
-                                    "```",
-                                    $"Channel: {guildChannel.Name} ({guildChannel.Id})",
-                                    $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
-                                    "```"),
-                                new Dictionary<string, string>()
-                                {
-                                    {"channel.json", channelJson ?? "" }
-                                });
+                            await _err.Submit(
+                                new ErrorReportBuilder()
+                                    .WithException(ex)
+                                    .WithNotes(
+                                        string.Join(
+                                            "\n",
+                                            $"Failed to process text channel in DiscordCacheService._client_ChannelCreated ({guildChannel.Id})",
+                                            "```",
+                                            $"Channel: {guildChannel.Name} ({guildChannel.Id})",
+                                            $"Guild: {guildChannel.Guild.Name} ({guildChannel.Guild.Id})",
+                                            "```"))
+                                    .AddSerializedAttachment("channel.json", channelJson ?? "{}"));
                         }
                         catch (Exception iex)
                         {
@@ -701,19 +713,20 @@ public class DiscordCacheService : BaseService
                 {
                     guild = guildChannel.Guild;
                 }
-                await DiscordHelper.ReportError(ex,
-                    string.Join("\n",
-                        $"Failed to run DiscordCacheService._client_MessageUpdated",
-                        "```",
-                        $"Message Id: {message.Id}",
-                        $"Channel: {message.Channel.Name} ({message.Channel.Id})",
-                        $"Guild: {guild?.Name} ({guild?.Id})",
-                        $"Author: {message.Author.GlobalName} ({message.Author.Username}, {message.Author.Id})",
-                        "```"),
-                    new Dictionary<string, string>()
-                    {
-                        {"message.json", msgJson ?? ""},
-                    });
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes(
+                            string.Join(
+                                "\n",
+                                "Failed to run DiscordCacheService._client_MessageUpdated",
+                                "```",
+                                $"Message Id: {message.Id}",
+                                $"Channel: {message.Channel.Name} ({message.Channel.Id})",
+                                $"Guild: {guild?.Name} ({guild?.Id})",
+                                $"Author: {message.Author.GlobalName} ({message.Author.Username}, {message.Author.Id})",
+                                "```"))
+                        .AddSerializedAttachment("message.json", msgJson ?? "{}"));
             }
             catch (Exception iex)
             {
@@ -763,20 +776,21 @@ public class DiscordCacheService : BaseService
                     guild = guildChannel.Guild;
                 }
 
-                await DiscordHelper.ReportError(ex,
-                    string.Join("\n",
-                        $"Failed to run DiscordCacheService._client_MessageUpdated",
-                        "```",
-                        $"Message Id: {newMessage.Id}",
-                        $"Channel: {newMessage.Channel.Name} ({newMessage.Channel.Id})",
-                        $"Guild: {guild?.Name} ({guild?.Id})",
-                        $"Author: {newMessage.Author.GlobalName} ({newMessage.Author.Username}, {newMessage.Author.Id})",
-                        "```"),
-                new Dictionary<string, string>()
-                    {
-                        {"message.json", msgJson ?? ""},
-                        {"channel.json", channelJson ?? "" }
-                    });
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes(
+                            string.Join(
+                                "\n",
+                                "Failed to run DiscordCacheService._client_MessageUpdated",
+                                "```",
+                                $"Message Id: {newMessage.Id}",
+                                $"Channel: {newMessage.Channel.Name} ({newMessage.Channel.Id})",
+                                $"Guild: {guild?.Name} ({guild?.Id})",
+                                $"Author: {newMessage.Author.GlobalName} ({newMessage.Author.Username}, {newMessage.Author.Id})",
+                                "```"))
+                        .AddSerializedAttachment("channel.json", channelJson ?? "{}")
+                        .AddSerializedAttachment("message.json", msgJson ?? "{}"));
             }
             catch (Exception iex)
             {
@@ -829,13 +843,12 @@ public class DiscordCacheService : BaseService
             {
                 var msgJson = SerializeJsonSafe(message);
                 var channelJson = SerializeJsonSafe(channel);
-                await DiscordHelper.ReportError(ex, 
-                    $"Failed to run DiscordCacheService._client_MessageDeleted ({message.Id} in {channel.Id})", 
-                    new Dictionary<string, string>()
-                    {
-                        {"message.json", msgJson ?? ""},
-                        {"channel.json", channelJson ?? ""}
-                    });
+                await _err.Submit(
+                    new ErrorReportBuilder()
+                        .WithException(ex)
+                        .WithNotes($"Failed to run DiscordCacheService._client_MessageDeleted ({message.Id} in {channel.Id})")
+                        .AddSerializedAttachment("channel.json", channelJson ?? "{}")
+                        .AddSerializedAttachment("message.json", msgJson ?? "{}"));
             }
             catch (Exception iex)
             {

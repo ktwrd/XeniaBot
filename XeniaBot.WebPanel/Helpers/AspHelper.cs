@@ -26,6 +26,7 @@ namespace XeniaBot.WebPanel.Helpers;
 
 public static class AspHelper
 {
+    // TODO Move to new class `XeniaUserProvider`
     public static ulong? GetUserId(HttpContext context)
     {
         if (!(context.User?.Identity?.IsAuthenticated ?? false)) return null;
@@ -35,6 +36,7 @@ public static class AspHelper
         return null;
     }
     
+    // TODO Move to new class `XeniaUserProvider`
     public static bool IsCurrentUserAdmin(HttpContext context)
     {
         var userId = GetUserId(context) ?? 0;
@@ -68,6 +70,8 @@ public static class AspHelper
             targetUserId,
             allowGhost: IsCurrentUserAdmin(context));
     }*/
+    
+    [Obsolete("This should be refactored into methods on ViewModels for fetching data")]
     public static async Task<T> FillServerModel<T>(
         IServiceProvider services,
         ulong serverId, T data) where T : IBaseServerModel
@@ -162,6 +166,7 @@ public static class AspHelper
         return data;
     }
 
+    // TODO Move to `XeniaBot.Shared` library
     public static DateTime DateTimeFromTimestamp(long timestamp, bool seconds = false)
     {
         // Unix timestamp is seconds past epoch
@@ -179,7 +184,9 @@ public static class AspHelper
         return dateTime;
     }
 
-    public static string GetTextFileFromResource(string resourceName,
+    // TODO Replace usage of this, with something like ResourceHelper from `XeniaDiscord.Resources`
+    public static string GetTextFileFromResource(
+        string resourceName,
         string fallbackData = "",
         bool prependWebPanelNamespace = true)
     {
@@ -192,13 +199,19 @@ public static class AspHelper
         return reader.ReadToEnd();
     }
     
-
-    public static List<TSource> Paginate<TSource, TKey>(IEnumerable<TSource> data, Func<TSource, TKey> keySelector, int page = 1, int pageSize = 10)
+    // TODO Move to XeniaBot.Shared, or just use the `.Paginate` method on XeniaDbContext for EF Core stuff
+    public static List<TSource> Paginate<TSource, TKey>(
+        IEnumerable<TSource> data,
+        Func<TSource, TKey> keySelector,
+        int page = 1,
+        int pageSize = 10)
     {
         return Paginate(data, v => v.OrderBy(keySelector), page, pageSize);
     }
 
-    public static List<TSource> Paginate<TSource>(IEnumerable<TSource> data,
+    // TODO Move to XeniaBot.Shared, or just use the `.Paginate` method on XeniaDbContext for EF Core stuff
+    public static List<TSource> Paginate<TSource>(
+        IEnumerable<TSource> data,
         Func<IEnumerable<TSource>, IEnumerable<TSource>> logic,
         int page = 1,
         int pageSize = 10)
