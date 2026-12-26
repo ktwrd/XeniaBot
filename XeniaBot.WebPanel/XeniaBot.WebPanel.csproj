@@ -42,6 +42,7 @@
     <PackageReference Include="AspNet.Security.OAuth.Discord" />
     <PackageReference Include="Humanizer" />
     <PackageReference Include="Markdig" />
+    <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" />
     <PackageReference Include="Microsoft.AspNetCore.Components" />
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" />
